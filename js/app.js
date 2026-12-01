@@ -10,7 +10,7 @@ import * as github from './github.js';
 import * as tanya from './tanya.js';
 import { DOC_ACCEPT, DOC_LABEL, docTypeOf, extractDocument, openPdf, closePdf, pageMatchRects, renderPdfPageToBlob, extractDocImages } from './docs.js';
 
-const APP_VERSION = '0.25.0';
+const APP_VERSION = '0.26.0';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },
@@ -503,6 +503,7 @@ function renderHome() {
       </div>
     </div>
     <div id="results" class="results"></div>
+    <a href="#/cepat/baru" class="fab quick-fab" aria-label="Catatan cepat" title="Catatan cepat">⚡</a>
     <a href="#/baru" class="fab" aria-label="Catatan baru" title="Catatan baru">${icon('plus')}</a>`;
   const q = $('#q');
   let t;
@@ -549,15 +550,15 @@ function renderResults() {
     terms = r.terms;
     items = r.results.map((x) => state.notes.get(x.id)).filter(Boolean);
   } else {
-    items = [...state.notes.values()].sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
+    items = [...state.notes.values()].filter((n) => !n.quick).sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
   }
   if (state.filterFresh) items = items.filter(isFreshNote).sort((a, b) => b.created - a.created);
   if (state.filterType) items = items.filter((n) => n.type === state.filterType);
   if (state.filterStase) items = items.filter((n) => n.stase === state.filterStase);
   const ms = performance.now() - started;
 
-  if (!state.notes.size) {
-    box.innerHTML = `
+  if (!state.query.trim() && ![...state.notes.values()].some((n) => !n.quick)) {
+    box.innerHTML = quickBannerHtml() + `
       <div class="empty">
         <div class="big">🩺</div>
         <h2>Belum Ada Catatan</h2>
@@ -574,7 +575,7 @@ function renderResults() {
     box.innerHTML = head + `<div class="empty small"><p>Tidak ada catatan yang cocok dengan “${esc(state.query)}”.</p></div>`;
     return;
   }
-  box.innerHTML = kuisBannerHtml() + head + items.slice(0, 150).map((n) => cardHtml(n, terms)).join('');
+  box.innerHTML = quickBannerHtml() + kuisBannerHtml() + head + items.slice(0, 150).map((n) => cardHtml(n, terms)).join('');
   box.onclick = (e) => {
     const hit = e.target.closest('.sec-hit');
     if (hit) state.jumpSec = hit.dataset.sec;
@@ -603,9 +604,9 @@ function cardHtml(n, terms) {
   const bodyHit = terms && (hasTerm(n.title, terms) || hasTerm(n.body, terms));
   const dh = terms && !bodyHit && !matchedMedia ? docHit(media, terms) : null;
   return `
-    <a class="card ${state.feedUnread.has(n.id) ? 'unread' : ''}" href="#/catatan/${n.id}">
+    <a class="card ${state.feedUnread.has(n.id) ? 'unread' : ''}" href="#/${n.quick ? 'cepat' : 'catatan'}/${n.id}">
       <div class="card-main">
-        <div class="card-top"><span class="badge t-${n.type}">${t.icon} ${t.label}</span>${n.stase ? `<span class="badge">${esc(n.stase)}</span>` : ''}${n.pinned ? '<span class="pin">📌</span>' : ''}</div>
+        <div class="card-top">${n.quick ? '<span class="badge t-cepat">⚡ Catatan cepat</span>' : `<span class="badge t-${n.type}">${t.icon} ${t.label}</span>`}${n.stase ? `<span class="badge">${esc(n.stase)}</span>` : ''}${n.pinned ? '<span class="pin">📌</span>' : ''}</div>
         <h3>${highlight(n.title ? judulEYD(n.title) : '(tanpa judul)', terms)}</h3>
         ${secHitsHtml(n, terms) || `<p class="snip">${snippet(visibleBody(n.body, n.type), terms)}</p>`}
         ${matchedMedia ? `<p class="snip media-hit">${KIND_ICON[matchedMedia.kind]} ${highlight(matchedMedia.caption || matchedMedia.name, terms)}</p>` : ''}
@@ -627,6 +628,7 @@ async function renderNote(id) {
   releaseUrls();
   const n = state.notes.get(id);
   if (!n) { location.hash = '#/'; return; }
+  if (n.quick) { location.replace('#/cepat/' + id); return; }
   if (state.feedUnread.delete(id)) db.setMeta('feedUnread', [...state.feedUnread]);
   const t = TYPES[n.type] || TYPES.bebas;
   const terms = state.query.trim() ? state.index.search(state.query).terms : null;
@@ -1269,7 +1271,7 @@ function relatedHtml(n) {
   const tags = new Set(n.tags.map((x) => x.toLowerCase()));
   const scored = [];
   state.notes.forEach((o) => {
-    if (o.id === n.id) return;
+    if (o.id === n.id || o.quick) return;
     const shared = o.tags.filter((x) => tags.has(x.toLowerCase())).length;
     if (shared) scored.push([o, shared]);
   });
@@ -1949,7 +1951,7 @@ function pilihanUntuk(k, semua) {
 }
 function sesiKuis() {
   const data = loadKuis(), now = Date.now();
-  const semua = [...state.notes.values()].flatMap(kartuDari);
+  const semua = [...state.notes.values()].filter((n) => !n.quick).flatMap(kartuDari);
   const jatuh = semua.filter((k) => data[k.id] && data[k.id].due <= now).sort((a, b) => data[a.id].due - data[b.id].due);
   const baru = acak(semua.filter((k) => !data[k.id]));
   const kartu = [];
@@ -1980,7 +1982,7 @@ async function soalAi() {
   const keys = await tanyaKeys();
   if (![...(keys.gemini || []), ...(keys.groq || [])].some(Boolean)) return null;
   const data = loadKuis(), now = Date.now();
-  const notes = [...state.notes.values()].filter((n) => visibleBody(n.body, n.type).length > 300);
+  const notes = [...state.notes.values()].filter((n) => !n.quick && visibleBody(n.body, n.type).length > 300);
   if (!notes.length) return null;
   const skor = (n) => Object.entries(data).some(([id, v]) => id.startsWith(n.id + '|') && v.due <= now) ? 0 : 1 + Math.random();
   const pilih = notes.sort((a, b) => skor(a) - skor(b)).slice(0, KUIS_PER_SESI);
@@ -2624,7 +2626,7 @@ function appendPasteBody(n, d) {
 
 function renderPaste(targetId) {
   releaseUrls();
-  const notes = [...state.notes.values()].sort((a, b) => b.updated - a.updated);
+  const notes = [...state.notes.values()].filter((n) => !n.quick).sort((a, b) => b.updated - a.updated);
   const opt = (n) => `<option value="${esc(n.id)}" ${n.id === targetId ? 'selected' : ''}>${esc((n.title || '(tanpa judul)').slice(0, 70))}</option>`;
   view().innerHTML = `
     <div class="topbar"><a href="#/baru" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">Tempel dari AI</span></div>
@@ -2741,7 +2743,7 @@ async function svgDraftMedia(draft) {
   return out;
 }
 
-async function renderEditor(id, type) {
+async function renderEditor(id, type, quickNew = false) {
   releaseUrls();
   const existing = id ? state.notes.get(id) : null;
   if (id && !existing) { location.hash = '#/'; return; }
@@ -2754,7 +2756,9 @@ async function renderEditor(id, type) {
   const note = existing
     ? { ...existing, tags: [...existing.tags] }
     : draft ? { id: uid(), type: draft.type, title: draft.title, body: draft.body, tags: draft.tags, stase: draft.stase, pinned: false, created: Date.now(), updated: Date.now() }
+    : quickNew ? { id: uid(), type: 'bebas', quick: true, title: '', body: '', tags: [], stase: '', pinned: false, created: Date.now(), updated: Date.now() }
     : { id: uid(), type: type || 'bebas', title: '', body: TYPES[type || 'bebas'].template, tags: [], stase: state.filterStase || '', pinned: false, created: Date.now(), updated: Date.now() };
+  const quick = !!note.quick;
   // Blob tidak dimuat di sini agar membuka editor tetap cepat walau lampirannya besar.
   const all = existing ? currentAndArchived(existing) : { current: [], archived: [] };
   const media = all.current.map((m) => ({ ...m, isNew: false, dirty: false }));
@@ -2777,18 +2781,20 @@ async function renderEditor(id, type) {
   view().innerHTML = `
     <div class="topbar">
       <button class="iconbtn" id="cancel" aria-label="Batal" title="Batal">${icon('x')}</button>
-      <span class="grow title">${existing ? 'Ubah catatan' : draft ? 'Periksa hasil tempel' : 'Catatan baru'}</span>
-      <button class="btn small" id="save">Simpan</button>
+      <span class="grow title">${quick ? '⚡ Catatan cepat' : existing ? 'Ubah catatan' : draft ? 'Periksa hasil tempel' : 'Catatan baru'}</span>
+      ${quick ? '<span class="autosave muted" id="autosave" aria-live="polite"></span>' : ''}
+      <button class="btn small" id="save">${quick ? 'Selesai' : 'Simpan'}</button>
     </div>
-    <form class="editor" onsubmit="return false">
-      <div class="row">
+    <form class="editor ${quick ? 'quick-editor' : ''}" onsubmit="return false">
+      <div class="row ${quick ? 'hidden' : ''}">
         <select id="e-type" aria-label="Jenis">${visibleTypes(note.type).map(([k, t]) => `<option value="${k}" ${k === note.type ? 'selected' : ''}>${t.icon} ${esc(t.label)}</option>`).join('')}</select>
         <input id="e-stase" list="stase-list" placeholder="Stase" value="${esc(note.stase)}" aria-label="Stase">
         <datalist id="stase-list">${allStase().map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
       </div>
-      <input id="e-title" class="title-input" placeholder="Judul (mis. STEMI anterior, Metformin)" value="${esc(note.title)}">
-      <input id="e-tags" placeholder="Tag, pisahkan dengan koma (mis. kardio, ugd)" value="${esc(note.tags.join(', '))}" autocapitalize="off">
+      <input id="e-title" class="title-input ${quick ? 'hidden' : ''}" placeholder="Judul (mis. STEMI anterior, Metformin)" value="${esc(note.title)}">
+      <input id="e-tags" class="${quick ? 'hidden' : ''}" placeholder="Tag, pisahkan dengan koma (mis. kardio, ugd)" value="${esc(note.tags.join(', '))}" autocapitalize="off">
       <div class="body-tools">
+        ${quick ? '<label class="btn small">📷 Kamera<input type="file" id="f-camera" accept="image/*" capture="environment" hidden></label>' : ''}
         <div class="fmt" role="group" aria-label="Format teks">
           <button type="button" class="fmtbtn" data-fmt="bold" aria-label="Tebal" title="Tebal (Ctrl/⌘+B)"><b>B</b></button>
           <button type="button" class="fmtbtn" data-fmt="italic" aria-label="Miring" title="Miring (Ctrl/⌘+I)"><i>I</i></button>
@@ -2804,7 +2810,7 @@ async function renderEditor(id, type) {
         <label class="btn small ghost">🖼️ Gambar<input type="file" id="f-inline" accept="image/*" multiple hidden></label>
         <label class="btn small ghost">📊 Impor tabel Excel / CSV<input type="file" id="f-table" accept=".csv,.tsv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
       </div>
-      <textarea id="e-body" aria-label="Isi catatan" placeholder="Tulis catatan… Baris '## Judul' atau 'Label:' menjadi bagian yang bisa dilipat. [[Judul catatan lain]] untuk menautkan.">${esc(note.body)}</textarea>
+      <textarea id="e-body" aria-label="Isi catatan" placeholder="${quick ? 'Tulis cepat apa saja… Nanti bisa dipindahkan atau ditambahkan ke catatan yang sudah ada.' : 'Tulis catatan… Baris &#39;## Judul&#39; atau &#39;Label:&#39; menjadi bagian yang bisa dilipat. [[Judul catatan lain]] untuk menautkan.'}">${esc(note.body)}</textarea>
       ${note.type === 'kasus' ? '<p class="hint">🔒 Jangan tulis nama, No. RM, NIK, atau alamat pasien. Gunakan inisial dan usia.</p>' : ''}
       ${note.feed ? '<p class="hint">✨ Tulis tambahanmu di bagian <b>## Catatanku</b> agar tetap ada saat catatan ini direvisi. Editan di luar bagian itu akan ditanyakan dulu sebelum revisi dipasang. <button type="button" class="linkbtn" id="e-mine">＋ Bagian Catatanku</button></p>' : ''}
       <h4 class="section">Lampiran</h4>
@@ -2817,13 +2823,13 @@ async function renderEditor(id, type) {
       <div id="recorder" class="recorder hidden"><span class="dot"></span><span id="rec-time">00:00</span><button type="button" class="btn small danger" id="rec-stop">Selesai</button></div>
       <div id="e-media" class="e-media"></div>
     </form>
-    ${modeBarHtml('edit')}`;
+    ${quick ? '' : modeBarHtml('edit')}`;
 
   const body = $('#e-body');
   const autoGrow = () => { body.style.height = 'auto'; body.style.height = Math.max(220, body.scrollHeight + 4) + 'px'; };
   body.addEventListener('input', autoGrow);
   requestAnimationFrame(() => { autoGrow(); restoreEditAnchor(); });
-  bindModeBar('edit', note.id);
+  if (!quick) bindModeBar('edit', note.id);
   view().querySelectorAll('input, textarea, select').forEach((el) => el.addEventListener('input', () => (state.editor.dirty = true)));
 
   $('#e-type').onchange = (e) => {
@@ -2836,7 +2842,7 @@ async function renderEditor(id, type) {
   $('#cancel').onclick = () => {
     if (state.editor.dirty && !confirm('Buang perubahan yang belum disimpan?')) return;
     state.editor = null;  // dibuang, jadi tidak disimpan otomatis saat pindah halaman
-    if (existing) location.replace('#/catatan/' + existing.id);
+    if (existing) location.replace(`#/${quick ? 'cepat' : 'catatan'}/${existing.id}`);
     else history.length > 1 ? history.back() : (location.hash = '#/');
   };
   $('#save').onclick = () => saveEditor();
@@ -2909,8 +2915,13 @@ async function renderEditor(id, type) {
   const remember = () => { if (state.editor) state.editor.caret = [body.selectionStart, body.selectionEnd]; };
   ['input', 'select', 'click', 'keyup', 'blur'].forEach((ev) => body.addEventListener(ev, remember));
   if (draft) toast('Periksa dan rapikan dulu, lalu ketuk Simpan', 3500);
+  else if (quick) body.focus();
   else if (state.editor.isNew) $('#e-title').focus();
   renderEditorMedia();
+  if (quick) {
+    $('#f-camera').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; addInlineImages(fs); };
+    bindQuickAutosave();
+  }
 }
 
 // ---------- Format teks di editor (Markdown, kompatibel Obsidian) ----------
@@ -3233,7 +3244,8 @@ async function startRecording() {
   rec.start(1000);
 }
 
-async function saveEditor(navigate = true) {
+// stay: simpan otomatis tanpa menutup editor (dipakai catatan cepat).
+async function saveEditor(navigate = true, stay = false) {
   const ed = state.editor;
   const n = ed.note;
   n.type = $('#e-type').value;
@@ -3242,6 +3254,7 @@ async function saveEditor(navigate = true) {
   n.tags = [...new Set($('#e-tags').value.split(/[,#]/).map((x) => x.trim()).filter(Boolean))];
   n.body = $('#e-body').value.replace(/\s+$/, '');
   if (!n.title && !n.body.trim() && !ed.media.length) { if (navigate) toast('Catatan masih kosong'); return false; }
+  if (n.quick) n.title = quickTitle(n.body);
   if (!n.title) n.title = n.body.split('\n').find((l) => l.trim())?.slice(0, 80) || 'Catatan ' + fmtDate(Date.now());
   touch(n);
   const strip = ({ isNew, dirty, ...m }) => m;
@@ -3260,12 +3273,524 @@ async function saveEditor(navigate = true) {
   n.mediaIds = [...ed.media.map((m) => m.id), ...ed.archived];
   state.notes.set(n.id, n);
   indexNote(n);
+  scheduleSync();
+  if (stay) {
+    // Editor tetap terbuka: yang baru saja tersimpan tidak lagi dianggap baru.
+    ed.media = ed.media.map((m) => ({ ...m, isNew: false, dirty: false }));
+    ed.removed = [];
+    ed.isNew = false;
+    ed.dirty = false;
+    ed.note = { ...n, tags: [...n.tags] };
+    return true;
+  }
   state.editor = null;
   requestPersistence();
-  toast('Tersimpan');
-  scheduleSync();
-  if (navigate) location.replace('#/catatan/' + n.id);
+  toast(n.quick ? 'Catatan cepat tersimpan' : 'Tersimpan');
+  if (navigate) location.replace(`#/${n.quick ? 'cepat' : 'catatan'}/${n.id}`);
   return true;
+}
+
+// ---------- Catatan cepat (quick notes) ----------
+// Catatan cepat adalah catatan biasa bertanda quick: true, jadi gambar, sinkron, cadangan, dan pencarian ikut berlaku.
+// Tidak tampil di daftar utama; dikumpulkan di kotak masuk #/cepat sampai dipindahkan ke catatan lain.
+
+const quickNotes = () => [...state.notes.values()].filter((n) => n.quick).sort((a, b) => b.updated - a.updated);
+
+function quickTitle(body) {
+  const line = plainBody(body || '').split('\n').map((l) => stripFormat(l).replace(/^\s*[-*•]\s+|^\s*\d+[.)]\s+/, '').trim()).find(Boolean);
+  return (line || 'Catatan cepat ' + fmtDate(Date.now())).slice(0, 80);
+}
+
+function quickBannerHtml() {
+  const n = quickNotes().length;
+  if (!n || state.query.trim()) return '';
+  return `<a class="quick-banner" href="#/cepat"><span class="qb-ic" aria-hidden="true">⚡</span><span class="grow"><b>${n} catatan cepat</b> belum dipindahkan</span><span aria-hidden="true">›</span></a>`;
+}
+
+// Pesan singkat dengan satu tombol (mis. Batalkan).
+function toastAction(msg, label, fn, ms = 8000) {
+  const el = $('#toast');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'toast-btn';
+  b.textContent = label;
+  b.onclick = () => { el.classList.remove('show', 'has-action'); fn(); };
+  el.replaceChildren(document.createTextNode(msg + ' '), b);
+  el.classList.add('show', 'has-action');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove('show', 'has-action'), ms);
+}
+
+// Simpan otomatis selama menulis catatan cepat; editor tetap terbuka.
+function bindQuickAutosave() {
+  const ed = state.editor;
+  const label = $('#autosave');
+  let busy = false;
+  const save = async () => {
+    if (busy || state.editor !== ed || !ed.dirty || !$('#e-body')) return;
+    busy = true;
+    try {
+      if (await saveEditor(false, true)) {
+        if (label) label.textContent = 'Tersimpan';
+        // Muat ulang halaman membuka catatan ini, bukan catatan cepat baru.
+        if (location.hash === '#/cepat/baru') history.replaceState(null, '', '#/ubah/' + ed.note.id);
+      }
+    } finally { busy = false; }
+  };
+  const timer = setInterval(() => {
+    if (state.editor !== ed || !$('#e-body')) { clearInterval(timer); document.removeEventListener('visibilitychange', onHide); return; }
+    save();
+  }, 4000);
+  const onHide = () => { if (document.visibilityState === 'hidden') save(); };
+  document.addEventListener('visibilitychange', onHide);
+  $('#e-body').addEventListener('input', () => { if (label) label.textContent = ''; });
+}
+
+function renderQuickInbox() {
+  releaseUrls();
+  const list = quickNotes();
+  view().innerHTML = `
+    <div class="topbar">
+      <a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a>
+      <span class="grow title">⚡ Catatan cepat</span>
+      <a href="#/cepat/baru" class="btn small">＋ Tulis</a>
+    </div>
+    <p class="hint">Tulis cepat dulu, rapikan nanti. Buka catatan cepat untuk menambahkannya ke catatan yang sudah ada, menjadikannya catatan baru, atau merapikannya dengan AI.</p>
+    <div id="results" class="results">
+      ${list.length ? list.map((n) => cardHtml(n, null)).join('') : '<div class="empty small"><div class="big">⚡</div><p>Kotak masuk kosong. Ketuk <b>＋ Tulis</b> atau tombol ⚡ di beranda.</p></div>'}
+    </div>`;
+  view().querySelectorAll('[data-thumb]').forEach(async (img) => {
+    const m = await db.getMedia(img.dataset.thumb);
+    if (m && (m.thumb || m.blob) && img.isConnected) img.src = objUrl(m.thumb || m.blob);
+  });
+}
+
+// Isi dipecah per paragraf (dipisah baris kosong); judul yang berdiri sendiri digabung dengan paragraf sesudahnya.
+function quickBlocks(body) {
+  const raw = String(body || '').split(/\n[ \t]*\n/).map((b) => b.replace(/^\n+|\s+$/g, '')).filter((b) => b.trim());
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const lines = raw[i].split('\n');
+    if (lines.length === 1 && headingOf(lines[0]) && i + 1 < raw.length) { raw[i + 1] = raw[i] + '\n\n' + raw[i + 1]; continue; }
+    out.push(raw[i]);
+  }
+  return out;
+}
+
+// Lampiran yang tidak disisipkan di teks (rekaman suara, video, dokumen, foto lampiran).
+const quickLooseMedia = (q) => currentMedia(q).filter((m) => !inlineImageIds(q.body).has(m.id));
+
+async function renderQuick(id) {
+  releaseUrls();
+  const q = state.notes.get(id);
+  if (!q || !q.quick) { location.replace('#/cepat'); return; }
+  const blocks = quickBlocks(q.body);
+  const loose = quickLooseMedia(q);
+  view().innerHTML = `
+    <div class="topbar">
+      <a href="#/cepat" class="iconbtn" aria-label="Kembali ke catatan cepat" title="Kembali">${icon('back')}</a>
+      <span class="grow crumb">⚡ ${esc(q.title || 'Catatan cepat')}</span>
+      <a href="#/ubah/${q.id}" class="btn small ghost">${icon('edit')} Ubah</a>
+    </div>
+    <p class="muted small-meta">Ditulis ${new Date(q.created).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}${q.updated - q.created > 60000 ? ` · diubah ${fmtDate(q.updated)}` : ''}</p>
+    ${blocks.length > 1 ? `<div class="qsel-bar"><span class="grow" id="qsel-count"></span><button type="button" class="linkbtn" id="qsel-all">Pilih semua</button><button type="button" class="linkbtn" id="qsel-none">Kosongkan</button></div>
+    <p class="hint">Centang bagian yang mau dipindahkan. Bagian yang tidak dicentang tetap di sini, jadi satu catatan cepat bisa dibagi ke beberapa catatan.</p>` : ''}
+    <div class="qblocks">
+      ${blocks.map((b, i) => `<div class="qblock ${blocks.length > 1 ? '' : 'single'}">${blocks.length > 1 ? `<input type="checkbox" class="qcheck" data-i="${i}" checked aria-label="Pilih bagian ${i + 1}">` : ''}<div class="body">${renderBody(b, null, 'bebas')}</div></div>`).join('') || '<p class="muted">(belum ada teks)</p>'}
+    </div>
+    ${loose.length ? `<p class="hint">📎 ${loose.map((m) => `${KIND_ICON[m.kind]} ${esc(m.name || m.kind)}`).join(', ')} ikut pindah bila semua bagian dipindahkan.</p>` : ''}
+    <div class="quick-actions">
+      <button type="button" class="btn" id="q-add">➕ Tambah ke catatan</button>
+      <button type="button" class="btn ghost" id="q-new">📄 Jadikan catatan baru</button>
+      <button type="button" class="btn ghost" id="q-ai">✨ Rapikan dengan AI</button>
+      <button type="button" class="btn danger ghost" id="q-del">${icon('trash')} Hapus</button>
+    </div>
+    <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+      <div class="sheet-head"><h2 id="sheet-title"></h2><button type="button" class="iconbtn" data-close aria-label="Tutup">${icon('x')}</button></div>
+      <div class="sheet-body"></div>
+    </dialog>`;
+  hydrateInlineImages(view(), q);
+  const dlg = $('#sheet');
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) closeSheet(); });
+
+  const checks = [...view().querySelectorAll('.qcheck')];
+  const selected = () => (checks.length ? checks.filter((c) => c.checked).map((c) => +c.dataset.i) : blocks.map((_, i) => i));
+  const updateCount = () => {
+    const el = $('#qsel-count');
+    if (el) el.textContent = `${selected().length} dari ${blocks.length} bagian dipilih`;
+    checks.forEach((c) => c.closest('.qblock').classList.toggle('off', !c.checked));
+  };
+  checks.forEach((c) => (c.onchange = updateCount));
+  if ($('#qsel-all')) $('#qsel-all').onclick = () => { checks.forEach((c) => (c.checked = true)); updateCount(); };
+  if ($('#qsel-none')) $('#qsel-none').onclick = () => { checks.forEach((c) => (c.checked = false)); updateCount(); };
+  updateCount();
+
+  const ready = () => {
+    const sel = selected();
+    if (!sel.length && !(blocks.length === 0 && loose.length)) { toast('Centang dulu bagian yang mau dipindahkan'); return null; }
+    return sel;
+  };
+  $('#q-add').onclick = () => { const sel = ready(); if (sel) quickPickTarget(q, sel); };
+  $('#q-new').onclick = async () => {
+    const sel = ready();
+    if (!sel) return;
+    const text = sel.map((i) => blocks[i]).join('\n\n');
+    const now = Date.now();
+    const target = { id: uid(), type: 'bebas', title: quickTitle(text), body: '', tags: [], stase: '', pinned: false, created: now, updated: now, mediaIds: [] };
+    if (await quickTransfer(q, sel, target, (_, t) => t, { isNew: true })) location.hash = '#/ubah/' + target.id;
+  };
+  $('#q-ai').onclick = () => quickTidy(q, selected());
+  $('#q-del').onclick = async () => {
+    if (!confirm('Hapus catatan cepat ini beserta gambarnya?')) return;
+    await db.deleteNote(q.id);
+    await addTombstone(q.id);
+    q.mediaIds.forEach((m) => state.mediaMeta.delete(m));
+    state.index.remove(q.id);
+    state.notes.delete(q.id);
+    scheduleSync();
+    toast('Catatan cepat dihapus');
+    location.replace('#/cepat');
+  };
+}
+
+// ----- Menyisipkan teks ke catatan tujuan -----
+
+// Baris akhir bagian yang dimulai di baris h (sebelum judul berikutnya yang setingkat atau lebih tinggi).
+function sectionEnd(lines, h) {
+  const lv = headingOf(lines[h]).level;
+  for (let j = h + 1; j < lines.length; j++) { const hd = headingOf(lines[j]); if (hd && hd.level <= lv) return j; }
+  return lines.length;
+}
+
+function insertAtLine(body, line, text) {
+  const lines = body.split('\n');
+  let end = line;
+  while (end > 0 && !lines[end - 1].trim()) end--;
+  const before = lines.slice(0, end).join('\n');
+  const after = lines.slice(line).join('\n').replace(/^\n+/, '');
+  return `${before}${before ? '\n\n' : ''}${text}${after ? '\n\n' + after : '\n'}`;
+}
+
+const appendEnd = (body, text) => `${body.replace(/\s+$/, '')}${body.trim() ? '\n\n' : ''}${text}\n`;
+
+function insertInSection(body, h, text) {
+  return insertAtLine(body, sectionEnd(body.split('\n'), h), text);
+}
+
+// Teks yang punya judul bagian disebar ke bagian catatan tujuan yang judulnya sama; sisanya ke paling bawah.
+function mergeBySections(body, text) {
+  const parts = [];
+  let cur = { head: null, lines: [] };
+  for (const l of text.split('\n')) {
+    const hd = headingOf(l);
+    if (hd) { if (cur.head || cur.lines.some((x) => x.trim())) parts.push(cur); cur = { head: hd, raw: l, lines: [] }; } else cur.lines.push(l);
+  }
+  parts.push(cur);
+  let out = body;
+  const rest = [];
+  for (const p of parts) {
+    const content = p.lines.join('\n').trim();
+    if (!p.head) { if (content) rest.push(content); continue; }
+    const lines = out.split('\n');
+    const h = lines.findIndex((l) => { const hd = headingOf(l); return hd && headingKey(hd) === headingKey(p.head); });
+    if (h >= 0 && content) out = insertInSection(out, h, content);
+    else if (content || h < 0) rest.push([p.raw, content].filter(Boolean).join('\n\n'));
+  }
+  return rest.length ? appendEnd(out, rest.join('\n\n')) : out;
+}
+
+const quickStamp = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// Pilihan posisi untuk catatan tujuan: [label, fungsi(body, teks) -> body baru].
+function quickPositions(target) {
+  if (target.feed) {
+    // Catatan auto updates: tambahan harus di bagian Catatanku agar tidak hilang saat direvisi.
+    return [['Di bagian Catatanku', (body, t) => {
+      t = t.replace(/^#{1,3}\s+/gm, '#### ');
+      if (!/^##\s+Catatanku\s*$/im.test(body)) return appendEnd(body, '## Catatanku\n\n' + t);
+      const h = body.split('\n').findIndex((l) => MINE_HEAD.test(l.trim()));
+      return insertInSection(body, h, t);
+    }]];
+  }
+  const pos = [
+    ['⬇️ Paling bawah', appendEnd],
+    [`🆕 Bagian baru “Tambahan ${quickStamp()}”`, (body, t) => appendEnd(body, `## Tambahan ${quickStamp()}\n\n${t}`)],
+    ['🧩 Sebar ke bagian yang judulnya sama', mergeBySections],
+  ];
+  const lines = (target.body || '').split('\n');
+  lines.forEach((l, i) => {
+    const hd = headingOf(l);
+    if (hd && !IMG_LINE.test(l)) pos.push([`${'· '.repeat(Math.max(0, hd.level - 1))}Akhir bagian “${judulEYD(hd.text.replace(/\*\*/g, ''))}”`, (body, t) => {
+      // Cari ulang judulnya, karena isi bisa berubah sejak daftar dibuat.
+      const ls = body.split('\n');
+      const at = ls[i] === l ? i : ls.indexOf(l);
+      return at >= 0 ? insertInSection(body, at, t) : appendEnd(body, t);
+    }]);
+  });
+  return pos;
+}
+
+function quickPickTarget(q, sel) {
+  const box = document.createElement('div');
+  box.className = 'qpick';
+  box.innerHTML = `
+    <input type="search" class="qpick-q" placeholder="Cari catatan tujuan…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <div class="qpick-list"></div>`;
+  const input = box.querySelector('.qpick-q');
+  const listEl = box.querySelector('.qpick-list');
+  const row = (n, tag = '') => `<button type="button" class="qpick-row" data-id="${esc(n.id)}"><span>${(TYPES[n.type] || TYPES.bebas).icon}</span><span class="grow">${esc(n.title ? judulEYD(n.title) : '(tanpa judul)')}${n.stase ? ` <small class="muted">· ${esc(n.stase)}</small>` : ''}</span>${tag}</button>`;
+  // Saran: catatan yang paling mirip dengan isi catatan cepat (memakai indeks pencarian yang ada).
+  const sugg = new Map();
+  const words = tokenize(plainBody(sel.map((i) => quickBlocks(q.body)[i]).join(' '))).filter((w) => w.length >= 4);
+  for (const w of [...new Set(words)].slice(0, 30)) {
+    for (const r of state.index.search(w).results.slice(0, 10)) {
+      const n = state.notes.get(r.id);
+      if (n && !n.quick) sugg.set(n.id, (sugg.get(n.id) || 0) + 1);
+    }
+  }
+  const suggested = [...sugg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id]) => state.notes.get(id));
+  const show = () => {
+    const t = input.value.trim();
+    if (t) {
+      const found = state.index.search(t).results.map((r) => state.notes.get(r.id)).filter((n) => n && !n.quick).slice(0, 30);
+      listEl.innerHTML = found.length ? found.map((n) => row(n)).join('') : '<p class="muted">Tidak ada catatan yang cocok.</p>';
+      return;
+    }
+    const recent = [...state.notes.values()].filter((n) => !n.quick && !suggested.includes(n)).sort((a, b) => b.updated - a.updated).slice(0, 12);
+    listEl.innerHTML = (suggested.length ? `<h4 class="qpick-h">Saran</h4>${suggested.map((n) => row(n, '<span class="qpick-tag">mirip</span>')).join('')}` : '')
+      + `<h4 class="qpick-h">Terakhir diubah</h4>${recent.map((n) => row(n)).join('') || '<p class="muted">Belum ada catatan lain.</p>'}`;
+  };
+  input.addEventListener('input', show);
+  listEl.addEventListener('click', (e) => {
+    const b = e.target.closest('.qpick-row');
+    if (b) quickPickPosition(q, sel, state.notes.get(b.dataset.id));
+  });
+  show();
+  openSheet('Tambah ke catatan', box);
+  if (!matchMedia('(pointer: coarse)').matches) input.focus();
+}
+
+function quickPickPosition(q, sel, target) {
+  if (!target) return;
+  const pos = quickPositions(target);
+  const box = document.createElement('div');
+  box.innerHTML = `
+    <p class="qpick-target">${(TYPES[target.type] || TYPES.bebas).icon} <b>${esc(judulEYD(target.title || '(tanpa judul)'))}</b> <button type="button" class="linkbtn" id="qp-back">Ganti</button></p>
+    <h4 class="qpick-h">Taruh di</h4>
+    <div class="qpos">${pos.map(([label], i) => `<label class="qpos-row"><input type="radio" name="qpos" value="${i}" ${i === 0 ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>
+    <label class="qpos-row qpos-ai"><input type="checkbox" id="qp-ai"><span>✨ Rapikan dengan AI dulu, disesuaikan dengan bagian-bagian catatan ini (hasilnya ditampilkan sebelum dipindah)</span></label>
+    <button type="button" class="btn qpick-go" id="qp-go">Pindahkan</button>`;
+  openSheet('Tambah ke catatan', box);
+  box.querySelector('#qp-back').onclick = () => quickPickTarget(q, sel);
+  const aiBox = box.querySelector('#qp-ai');
+  // Dengan AI, pilihan "sebar ke bagian" paling berguna karena AI memakai judul bagian catatan tujuan.
+  aiBox.onchange = () => { if (aiBox.checked && !target.feed) box.querySelector('input[name="qpos"][value="2"]').checked = true; };
+  box.querySelector('#qp-go').onclick = async () => {
+    const fn = pos[+box.querySelector('input[name="qpos"]:checked').value][1];
+    if (aiBox.checked) { quickTidy(q, sel, target, fn); return; }
+    closeSheet();
+    if (await quickTransfer(q, sel, target, fn)) location.hash = '#/catatan/' + target.id;
+  };
+}
+
+// Memindahkan bagian terpilih (beserta gambarnya) ke catatan tujuan. Gambar disalin dengan id baru agar sinkron
+// tetap rapi; catatan cepat dihapus bila semuanya sudah pindah. Bisa dibatalkan lewat tombol di pesan.
+async function quickTransfer(q, sel, target, insert, { isNew = false, text = null } = {}) {
+  const blocks = quickBlocks(q.body);
+  const all = sel.length === blocks.length;
+  let moving = text ?? sel.map((i) => blocks[i]).join('\n\n');
+  const movedIds = [...inlineImageIds(sel.map((i) => blocks[i]).join('\n\n'))];
+  const qMediaFull = (await Promise.all(q.mediaIds.map((id) => db.getMedia(id)))).filter(Boolean);
+  const add = [];
+  const copy = (m) => { const nid = uid(); add.push({ ...m, id: nid, noteId: target.id, created: Date.now() }); return nid; };
+  for (const id of movedIds) {
+    const m = qMediaFull.find((x) => x.id === id);
+    if (!m) { moving = moving.split(`(img:${id})`).join('(img:-)'); continue; }
+    moving = moving.split(`(img:${id})`).join(`(img:${copy(m)})`);
+  }
+  if (all) for (const meta of quickLooseMedia(q)) { const m = qMediaFull.find((x) => x.id === meta.id); if (m) copy(m); }
+  // Gambar yang id-nya tidak ditemukan dibuang dari teks.
+  moving = moving.replace(/^\s*!\[[^\]]*\]\(img:-\)\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+
+  const prevTarget = isNew ? null : { ...target, tags: [...target.tags] };
+  const next = { ...target, tags: [...target.tags], body: moving ? insert(target.body || '', moving).replace(/\n{3,}/g, '\n\n') : target.body };
+  touch(next);
+  const { mediaIds: _t, ...tStored } = next;
+  try {
+    await db.saveNote(tStored, add);
+  } catch (e) {
+    toast('Gagal memindahkan: ' + (e?.name === 'QuotaExceededError' ? 'memori penuh' : e?.message || e), 6000);
+    return false;
+  }
+  add.forEach(({ blob, thumb, ...meta }) => state.mediaMeta.set(meta.id, meta));
+  next.mediaIds = [...(target.mediaIds || []), ...add.map((m) => m.id)];
+  state.notes.set(next.id, next);
+  indexNote(next);
+
+  const prevQuick = { ...q };
+  if (all) {
+    await db.deleteNote(q.id);
+    await addTombstone(q.id);
+    q.mediaIds.forEach((m) => state.mediaMeta.delete(m));
+    state.index.remove(q.id);
+    state.notes.delete(q.id);
+  } else {
+    const rest = { ...q, body: blocks.filter((_, i) => !sel.includes(i)).join('\n\n') };
+    rest.title = quickTitle(rest.body);
+    touch(rest);
+    const { mediaIds: _q, ...qStored } = rest;
+    await db.saveNote(qStored, [], [], movedIds);
+    movedIds.forEach((m) => state.mediaMeta.delete(m));
+    rest.mediaIds = q.mediaIds.filter((m) => !movedIds.includes(m));
+    state.notes.set(rest.id, rest);
+    indexNote(rest);
+  }
+  scheduleSync();
+
+  const undo = async () => {
+    // Catatan tujuan dikembalikan seperti semula (atau dihapus bila baru dibuat), catatan cepat dipulihkan utuh.
+    const cur = state.notes.get(next.id);
+    if (isNew) {
+      await db.deleteNote(next.id);
+      await addTombstone(next.id);
+      state.index.remove(next.id);
+      state.notes.delete(next.id);
+    } else if (cur) {
+      const back = { ...cur, body: prevTarget.body };
+      touch(back);
+      const { mediaIds: _b, ...bStored } = back;
+      await db.saveNote(bStored, [], [], add.map((m) => m.id));
+      back.mediaIds = cur.mediaIds.filter((id) => !add.some((m) => m.id === id));
+      state.notes.set(back.id, back);
+      indexNote(back);
+    }
+    add.forEach((m) => state.mediaMeta.delete(m.id));
+    const restored = { ...prevQuick };
+    touch(restored);
+    const { mediaIds: _r, ...rStored } = restored;
+    await db.saveNote(rStored, qMediaFull);
+    const tomb = ((await db.getMeta('tombstones')) || []).filter((t) => t.id !== restored.id);
+    await db.setMeta('tombstones', tomb);
+    qMediaFull.forEach(({ blob, thumb, ...meta }) => state.mediaMeta.set(meta.id, meta));
+    restored.mediaIds = qMediaFull.sort((a, b) => a.created - b.created).map((m) => m.id);
+    state.notes.set(restored.id, restored);
+    indexNote(restored);
+    scheduleSync();
+    toast('Dibatalkan');
+    location.hash = '#/cepat/' + restored.id;
+  };
+  const where = isNew ? 'catatan baru' : `“${(next.title || 'catatan').slice(0, 40)}”`;
+  toastAction(`${all ? 'Dipindahkan' : 'Sebagian dipindahkan'} ke ${where}.`, 'Batalkan', undo);
+  return true;
+}
+
+// ----- Rapikan dengan AI -----
+
+const QUICK_AI_SYSTEM = `Kamu merapikan catatan cepat milik mahasiswa kedokteran (koas) di Indonesia menjadi catatan yang rapi.
+Format: Markdown sederhana. Judul bagian "## Nama bagian", poin "- ", sub-poin diindentasi dua spasi, **tebal** untuk istilah kunci.
+Aturan:
+- Jangan menambah fakta, angka, dosis, atau informasi baru. Jangan membuang informasi yang ada.
+- Boleh memperbaiki ejaan, melengkapi singkatan yang maknanya jelas, dan mengelompokkan isi ke bagian yang sesuai.
+- Setiap penanda gambar seperti ⟦GAMBAR 1⟧ wajib dipertahankan persis, di barisnya sendiri, dekat teks yang berkaitan.
+- Jangan menulis identitas pasien (nama, No. RM, alamat). Ganti dengan inisial bila ada.
+- Balas HANYA isi catatan, tanpa kalimat pembuka atau penutup, tanpa blok kode.`;
+
+async function quickAiRewrite(text, target) {
+  const imgs = [];
+  const masked = text.replace(IMG_REF_G, (m) => { imgs.push(m); return `\n⟦GAMBAR ${imgs.length}⟧\n`; }).replace(/\n{3,}/g, '\n\n').trim();
+  let prompt = `Rapikan catatan cepat berikut:\n\n${masked}`;
+  if (target) {
+    const heads = (target.body || '').split('\n').map(headingOf).filter(Boolean).map((h) => h.text.replace(/\*\*/g, ''));
+    prompt = `Catatan cepat ini akan ditambahkan ke catatan berjudul "${target.title}".`
+      + (heads.length ? `\nBagian yang ada di catatan itu: ${heads.join('; ')}.\nKelompokkan isi ke bagian dengan NAMA YANG PERSIS SAMA bila cocok (tulis sebagai "## Nama bagian"). Buat bagian baru hanya bila tidak ada yang cocok.` : '')
+      + `\nJangan mengulang isi yang sudah ada di catatan itu. Cuplikan catatan tujuan:\n"""\n${tanya.pickSections(target.body, new Set(tokenize(masked)), 2500)}\n"""\n\n` + prompt;
+  }
+  const r = await tanya.ask({ keys: await tanyaKeys(), available: (await db.getMeta('tanyaModels')) || {}, system: QUICK_AI_SYSTEM, messages: [{ role: 'user', content: prompt }] });
+  let out = r.text.replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```\s*$/i, '$1').trim();
+  // Penanda dikembalikan menjadi gambar; yang hilang dari jawaban AI ditaruh di akhir agar gambar tidak lenyap.
+  const used = new Set();
+  out = out.replace(/⟦\s*GAMBAR\s*(\d+)\s*⟧/gi, (m, n) => { const ref = imgs[+n - 1]; if (!ref || used.has(+n)) return ''; used.add(+n); return `\n\n${ref}\n\n`; });
+  const missing = imgs.filter((_, i) => !used.has(i + 1));
+  if (missing.length) out += '\n\n' + missing.join('\n\n');
+  return { text: out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), model: r.used.label };
+}
+
+// Tanpa target: hasil menggantikan bagian terpilih di catatan cepat. Dengan target: hasil langsung dipindahkan ke sana.
+async function quickTidy(q, sel, target = null, insert = null) {
+  const blocks = quickBlocks(q.body);
+  const text = sel.map((i) => blocks[i]).join('\n\n');
+  if (!plainBody(text).trim()) { toast('Belum ada teks untuk dirapikan'); return; }
+  if (tanya.PRIVACY_RE.test(text) && !confirm('Sepertinya ada identitas pasien (nama, No. RM, NIK). Teks akan dikirim ke layanan AI. Tetap lanjutkan?')) return;
+  const box = document.createElement('div');
+  box.innerHTML = '<p class="muted qai-wait">✨ Sedang merapikan…</p>';
+  openSheet(target ? 'Rapikan lalu pindahkan' : 'Rapikan dengan AI', box);
+  let res;
+  try {
+    res = await quickAiRewrite(text, target);
+  } catch (e) {
+    const msg = String(e?.message || e);
+    box.innerHTML = `<p>Gagal merapikan.</p><pre class="qai-err">${esc(msg)}</pre>${/API key/i.test(msg) ? '<p class="hint">Isi API key Gemini atau Groq dulu di <a href="#/ai/tanya">Tanya AI</a> (gratis).</p>' : ''}`;
+    return;
+  }
+  if (!$('#sheet')?.open) return;
+  box.innerHTML = `
+    <p class="hint">Periksa hasilnya, terutama angka dan dosis. Dirapikan oleh ${esc(res.model)}.</p>
+    <div class="qai-tabs" role="tablist"><button type="button" class="chip on" data-v="new">Hasil</button><button type="button" class="chip" data-v="old">Asli</button><button type="button" class="chip" data-v="edit">Ubah teks</button></div>
+    <div class="body qai-view"></div>
+    <textarea class="qai-edit hidden" aria-label="Ubah hasil"></textarea>
+    <div class="qai-actions">
+      <button type="button" class="btn" id="qai-ok">${target ? 'Pindahkan hasil ini' : 'Pakai hasil ini'}</button>
+      <button type="button" class="btn ghost" id="qai-cancel">Batal</button>
+    </div>`;
+  const viewEl = box.querySelector('.qai-view');
+  const ta = box.querySelector('.qai-edit');
+  ta.value = res.text;
+  const show = async (v) => {
+    box.querySelectorAll('.qai-tabs .chip').forEach((c) => c.classList.toggle('on', c.dataset.v === v));
+    ta.classList.toggle('hidden', v !== 'edit');
+    viewEl.classList.toggle('hidden', v === 'edit');
+    if (v !== 'edit') { viewEl.innerHTML = renderBody(v === 'new' ? ta.value : text, null, 'bebas'); await hydrateInlineImages(viewEl, q); }
+  };
+  box.querySelector('.qai-tabs').onclick = (e) => { const c = e.target.closest('[data-v]'); if (c) show(c.dataset.v); };
+  show('new');
+  box.querySelector('#qai-cancel').onclick = closeSheet;
+  box.querySelector('#qai-ok').onclick = async () => {
+    const result = ta.value.trim();
+    closeSheet();
+    if (target) {
+      if (await quickTransfer(q, sel, target, insert, { text: result })) location.hash = '#/catatan/' + target.id;
+      return;
+    }
+    // Bagian terpilih diganti hasil AI di posisi bagian pertama yang dipilih; gambar yang tidak lagi dipakai dihapus.
+    const first = Math.min(...sel);
+    const nextBlocks = blocks.flatMap((b, i) => (i === first ? [result] : sel.includes(i) ? [] : [b]));
+    const upd = { ...q, body: nextBlocks.join('\n\n') };
+    upd.title = quickTitle(upd.body);
+    touch(upd);
+    const keep = inlineImageIds(upd.body);
+    const gone = [...inlineImageIds(q.body)].filter((id) => !keep.has(id));
+    const goneFull = (await Promise.all(gone.map((id) => db.getMedia(id)))).filter(Boolean);
+    const { mediaIds, ...stored } = upd;
+    await db.saveNote(stored, [], [], gone);
+    gone.forEach((id) => state.mediaMeta.delete(id));
+    upd.mediaIds = q.mediaIds.filter((id) => !gone.includes(id));
+    state.notes.set(upd.id, upd);
+    indexNote(upd);
+    scheduleSync();
+    toastAction('Catatan cepat dirapikan.', 'Batalkan', async () => {
+      const back = { ...upd, body: q.body, title: q.title };
+      touch(back);
+      const { mediaIds: _m, ...bs } = back;
+      await db.saveNote(bs, goneFull);
+      goneFull.forEach(({ blob, thumb, ...meta }) => state.mediaMeta.set(meta.id, meta));
+      back.mediaIds = q.mediaIds;
+      state.notes.set(back.id, back);
+      indexNote(back);
+      scheduleSync();
+      renderQuick(back.id);
+    });
+    renderQuick(upd.id);
+  };
 }
 
 // ---------- Pengaturan, backup, impor ----------
@@ -3453,7 +3978,7 @@ async function loadDemo() {
 // ---------- Router ----------
 
 async function route() {
-  const inEditor = location.hash.startsWith('#/ubah') || location.hash.startsWith('#/baru/');
+  const inEditor = location.hash.startsWith('#/ubah') || location.hash.startsWith('#/baru/') || location.hash === '#/cepat/baru';
   // Keluar dari editor (mis. geser kembali di iPhone) tanpa menekan Simpan: simpan otomatis.
   if (state.editor && !inEditor) {
     if (state.editor.dirty && $('#e-body')) await saveEditor(false);
@@ -3465,6 +3990,7 @@ async function route() {
   switch (page) {
     case 'catatan': return renderNote(arg);
     case 'baru': return arg ? renderEditor(null, arg) : renderNewPicker();
+    case 'cepat': return arg === 'baru' ? renderEditor(null, 'bebas', true) : arg ? renderQuick(arg) : renderQuickInbox();
     case 'tempel': return renderPaste(arg);
     case 'alat': return arg === 'bmi' ? renderBmi() : arg === 'puyer' ? renderPuyer() : arg === 'cairan' ? renderFluid() : renderTools();
     case 'ubah': return renderEditor(arg);
