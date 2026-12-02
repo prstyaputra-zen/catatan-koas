@@ -10,7 +10,7 @@ import * as github from './github.js';
 import * as tanya from './tanya.js';
 import { DOC_ACCEPT, DOC_LABEL, docTypeOf, extractDocument, openPdf, closePdf, pageMatchRects, renderPdfPageToBlob, extractDocImages } from './docs.js';
 
-const APP_VERSION = '0.28.2';
+const APP_VERSION = '0.28.3';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },
@@ -2555,6 +2555,70 @@ function tutorVoiceReady() {
     setTimeout(done, 1500);
   });
 }
+// Suara natural dari Gemini TTS (API key Gemini yang sama dengan Tanya AI). Audio disimpan agar diputar ulang tanpa kuota.
+const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+const TTS_SUARA = 'Sulafat';
+const TTS_GAYA = 'hangat, santai, dan jelas, seperti kakak senior dokter yang menjelaskan ke adik koas di ruang jaga; bahasa Indonesia yang natural; tempo sedang, tidak terburu-buru';
+const TTS_MAKS = 120;
+// Elemen audio tunggal; "dibuka" saat pengguna mengetuk agar iPhone mengizinkan putar setelah menunggu jaringan.
+const ttsAudioEl = typeof Audio !== 'undefined' ? new Audio() : null;
+const TTS_SUNYI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+function ttsBuka() { if (!ttsAudioEl || ttsAudioEl.dataset.buka) return; ttsAudioEl.src = TTS_SUNYI; ttsAudioEl.play().then(() => { ttsAudioEl.dataset.buka = '1'; }).catch(() => {}); }
+function cariAudio(o) {
+  if (!o || typeof o !== 'object') return null;
+  const mime = String(o.mime_type || o.mimeType || '');
+  if (typeof o.data === 'string' && o.data.length > 100 && (/audio/i.test(mime) || o.type === 'audio')) return o;
+  for (const v of Object.values(o)) { const r = cariAudio(v); if (r) return r; }
+  return null;
+}
+function pcmKeWav(pcm, rate) {
+  const h = new DataView(new ArrayBuffer(44));
+  const w = (o, t) => [...t].forEach((c, k) => h.setUint8(o + k, c.charCodeAt(0)));
+  w(0, 'RIFF'); h.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true); h.setUint32(24, rate, true);
+  h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, pcm.length, true);
+  return new Blob([h.buffer, pcm], { type: 'audio/wav' });
+}
+async function ttsGemini(text) {
+  const kunci = `tts:${TTS_SUARA}:${tutorHash(text)}`;
+  const ada = await db.getMeta(kunci);
+  if (ada instanceof Blob) return ada;
+  const keys = ((await tanyaKeys()).gemini || []).filter(Boolean);
+  if (!keys.length) throw new Error('API key Gemini belum diisi');
+  let gagal = null;
+  for (const model of TTS_MODELS) for (const key of keys) {
+    let r;
+    try {
+      r = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          model,
+          input: [{ type: 'user_input', content: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style: TTS_GAYA }] }] }],
+          response_format: { type: 'audio' },
+          generation_config: { speech_config: [{ voice: TTS_SUARA }] },
+        }),
+      });
+    } catch (e) { gagal = e; continue; }
+    if (!r.ok) { gagal = new Error(`HTTP ${r.status}: ${(await r.text().catch(() => '')).slice(0, 160)}`); gagal.status = r.status; continue; }
+    const a = cariAudio(await r.json().catch(() => null));
+    if (!a) { gagal = new Error('Jawaban tanpa audio'); continue; }
+    const mime = String(a.mime_type || a.mimeType || 'audio/wav').toLowerCase();
+    const bytes = Uint8Array.from(atob(a.data), (c) => c.charCodeAt(0));
+    const isWav = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+    const blob = isWav ? new Blob([bytes], { type: 'audio/wav' })
+      : /l16|pcm/.test(mime) || !/mp3|mpeg|ogg|aac|webm/.test(mime) ? pcmKeWav(bytes, +(mime.match(/rate=(\d+)/)?.[1] || 24000))
+      : new Blob([bytes], { type: mime });
+    db.setMeta(kunci, blob);
+    const idx = ((await db.getMeta('ttsIdx')) || []).filter((x) => x !== kunci);
+    idx.push(kunci);
+    while (idx.length > TTS_MAKS) db.setMeta(idx.shift(), null);
+    db.setMeta('ttsIdx', idx);
+    return blob;
+  }
+  throw gagal || new Error('Suara Gemini gagal');
+}
+
 // Poin slide yang dibuka satu per satu: paragraf, butir daftar tingkat atas, tabel, gambar.
 function tutorPoin(root) {
   const out = [];
@@ -2605,7 +2669,7 @@ async function renderTutor(id) {
   const dots = $('#tt-dots');
   dots.innerHTML = slides.map((s, k) => `<button type="button" role="tab" data-k="${k}" class="tm-${tutorTema(s.title)[1]}" aria-label="Slide ${k + 1}: ${esc(s.title)}"></button>`).join('');
 
-  const stopSpeech = () => { try { synth?.cancel(); } catch {} };
+  const stopSpeech = () => { try { synth?.cancel(); } catch {} if (ttsAudioEl && !ttsAudioEl.paused) { ttsAudioEl.pause(); ttsAudioEl.onended?.(); } };
   const leave = () => { auto = false; stopSpeech(); };
   window.addEventListener('hashchange', leave, { once: true });
   const mood = (m) => view().querySelectorAll('.tc').forEach((el) => (el.dataset.mood = m));
@@ -2624,17 +2688,44 @@ async function renderTutor(id) {
     pending.set(h, p);
     return p;
   };
-  // Dibacakan per kalimat (kalimat panjang sering terpotong atau berlogat aneh di Chrome) dengan suara bahasa Indonesia saja.
-  let tanpaSuaraId = false;
+  // Utamakan suara Gemini (natural). Bila gagal (kuota/kunci), pakai suara perangkat bahasa Indonesia, dibacakan per kalimat.
+  let tanpaSuaraId = false, geminiMati = false;
+  const putar = (blob, my) => new Promise((res) => {
+    if (!ttsAudioEl || my !== token) { res(); return; }
+    const url = URL.createObjectURL(blob);
+    const akhir = () => { ttsAudioEl.onended = ttsAudioEl.onerror = null; URL.revokeObjectURL(url); mood('idle'); res(); };
+    ttsAudioEl.onended = ttsAudioEl.onerror = akhir;
+    ttsAudioEl.src = url;
+    mood('talk');
+    ttsAudioEl.play().catch(() => akhir());
+  });
   const speak = async (text) => {
-    if (!synth || !text) return;
+    if (!text) return;
     stopSpeech();
+    const my = token;
+    if (!geminiMati) {
+      try {
+        mood('think');
+        const blob = await ttsGemini(tutorRapi(text));
+        if (my !== token || (!suara && !auto)) { mood('idle'); return; }
+        await putar(blob, my);
+        return;
+      } catch (e) {
+        mood('idle');
+        geminiMati = true;
+        const st = e?.status;
+        toast(/API key/i.test(String(e?.message)) ? 'Suara natural butuh API key Gemini. Sementara pakai suara HP.'
+          : st === 429 ? 'Kuota suara Gemini habis untuk hari ini. Sementara pakai suara HP.'
+          : 'Suara Gemini belum bisa dipakai. Sementara pakai suara HP.', 5000);
+        console.warn('Gemini TTS', e);
+      }
+    }
+    if (!synth || my !== token) return;
     const v = await tutorVoiceReady();
     if (!v) {
       if (!tanpaSuaraId) { tanpaSuaraId = true; toast('HP-mu belum punya suara bahasa Indonesia. Pasang lewat Pengaturan > Text-to-speech (Android) atau Aksesibilitas > Konten Lisan (iPhone).', 7000); }
       return;
     }
-    const my = token;
     for (const k of tutorKalimat(text)) {
       if (my !== token || (!suara && !auto)) break;
       await new Promise((res) => {
@@ -2783,11 +2874,11 @@ async function renderTutor(id) {
     show();
   };
   $('#tt-prev').onclick = () => go(-1);
-  $('#tt-next').onclick = () => go(1);
+  $('#tt-next').onclick = () => { ttsBuka(); go(1); };
   $('#tt-slide').onclick = (e) => { if (!e.target.closest('a, button, .table-wrap, table, figure')) bukaPoin(); };
   dots.onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k; if (k <= i || k === i + 1 && lengkap() && (!adaKuis || kuisBeres)) { i = k; show(); } else toast('Selesaikan slide ini dulu'); };
   $('#tt-voice').onclick = () => {
-    if (!synth) { toast('Perangkat ini tidak mendukung suara'); return; }
+    ttsBuka();
     suara = !suara;
     try { localStorage.setItem(TUTOR_SUARA, suara ? '1' : '0'); } catch {}
     setBtn();
@@ -2796,10 +2887,10 @@ async function renderTutor(id) {
   };
   $('#tt-auto').onclick = () => {
     if (noKey) { toast('Putar otomatis butuh API key Tanya AI'); return; }
+    ttsBuka();
     auto = !auto;
     setBtn();
     if (!auto) { stopSpeech(); mood('idle'); return; }
-    if (!synth) toast('Suara tidak didukung; poin tetap terbuka sendiri', 3500);
     show();
   };
   $('#tt-ask').addEventListener('submit', async (e) => {
