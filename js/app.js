@@ -10,7 +10,7 @@ import * as github from './github.js';
 import * as tanya from './tanya.js';
 import { DOC_ACCEPT, DOC_LABEL, docTypeOf, extractDocument, openPdf, closePdf, pageMatchRects, renderPdfPageToBlob, extractDocImages } from './docs.js';
 
-const APP_VERSION = '0.28.1';
+const APP_VERSION = '0.28.2';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },
@@ -2417,19 +2417,50 @@ async function jagaChat(sesi, kirimAwal = false) {
 // Catatan dipresentasikan slide demi slide oleh karakter tutor (dr. Tara). Interaktif: poin dibuka satu per satu
 // dengan ketukan, tiap slide ditutup kuis pilihan ganda yang harus dijawab sebelum lanjut, dan tutor bisa ditanya.
 // Penjelasan bisa dibacakan (suara perangkat). Tampilan baca biasa tidak berubah.
-const TUTOR_SISTEM = `Kamu dr. Tara, tutor klinis yang ramah dan bersemangat untuk koas (dokter muda) di Indonesia. Kamu sedang mempresentasikan SATU slide dari catatan belajar, seperti dosen yang menjelaskan di depan kelas.
-Aturan:
-- Bahasa Indonesia lisan yang hangat dan jelas, sapa dengan "kamu". 60-120 kata. Tanpa markdown, tanpa daftar, tanpa salam pembuka.
-- Jangan membacakan ulang slide. Jelaskan maknanya: hubungkan sebab-akibat ("kenapa"), tunjukkan yang paling penting untuk jaga dan ujian, pakai analogi singkat bila membantu.
-- Hanya pakai fakta dan angka yang ada di slide atau konteks catatan. Jangan menambah dosis, angka, atau kriteria baru.
-- Setelah penjelasan, buat satu soal pilihan ganda singkat yang jawabannya ada di slide, dengan pengecoh yang masuk akal dan sejenis. Format persis, tiap baris terpisah:
-SOAL: <pertanyaan>
-A: <pilihan>
-B: <pilihan>
-C: <pilihan>
+const TUTOR_SISTEM = `Kamu dr. Tara, kakak senior yang sedang menjelaskan ke adik koas di ruang jaga. Kamu membahas SATU slide dari catatan belajar.
+Cara bicara:
+- Tulis 2 sampai 3 kalimat pendek, masing-masing di baris sendiri. Tiap kalimat paling banyak 15 kata.
+- Pakai kata sehari-hari yang sederhana, seperti orang ngobrol. Sapa dengan "kamu".
+- Langsung ke intinya: kenapa hal di slide ini penting, atau apa yang sering bikin salah saat jaga dan ujian.
+- Jangan mengulang isi slide kata per kata.
+- DILARANG: tanda pisah atau tanda hubung panjang (— atau –), titik dua di tengah kalimat, tanda kurung, markdown, daftar, emoji, kata "Bayangkan", "Mari kita", "Yuk", "Nah", "Intinya", istilah bahasa Inggris yang tidak perlu.
+- Hanya pakai fakta dan angka yang ada di slide atau catatan. Jangan menambah dosis, angka, atau kriteria baru.
+Lalu buat satu soal pilihan ganda singkat yang jawabannya ada di slide, dengan pengecoh yang masuk akal dan sejenis. Format persis, tiap baris terpisah:
+SOAL: <pertanyaan pendek>
+A: <pilihan singkat>
+B: <pilihan singkat>
+C: <pilihan singkat>
 BENAR: <A/B/C>
-ALASAN: <satu kalimat kenapa jawaban itu benar>`;
-const TUTOR_TANYA = `Kamu dr. Tara, tutor klinis yang ramah untuk koas di Indonesia. Jawab pertanyaan tentang slide yang sedang dibahas dengan singkat (maksimal 90 kata), bahasa lisan, tanpa markdown. Utamakan isi slide dan catatan; bila pertanyaannya di luar isi catatan, jawab hati-hati dari pengetahuan umum kedokteran dan sarankan mengecek guideline. Jangan mengarang dosis.`;
+ALASAN: <satu kalimat pendek, paling banyak 15 kata>`;
+const TUTOR_TANYA = `Kamu dr. Tara, kakak senior yang menjawab pertanyaan adik koas di ruang jaga. Jawab dalam 2 sampai 4 kalimat pendek (tiap kalimat paling banyak 15 kata), masing-masing di baris sendiri, dengan kata sehari-hari. Tanpa markdown, tanpa daftar, tanpa emoji, tanpa tanda pisah (— atau –), tanpa tanda kurung. Utamakan isi slide dan catatan. Bila pertanyaannya di luar isi catatan, jawab hati-hati dan sarankan mengecek guideline. Jangan mengarang dosis.`;
+// Rapikan keluaran AI: tanda pisah dan sisa format yang terasa "AI" dibuang.
+function tutorRapi(t) {
+  return String(t || '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s+-\s+/g, ', ')
+    .replace(/,\s*([.!?])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+// Kalimat-kalimat pendek untuk gelembung bicara.
+const tutorKalimat = (t) => tutorRapi(t).split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9"“])/).map((x) => x.trim()).filter(Boolean);
+// Teks untuk suara: simbol dibaca sebagai kata, singkatan dieja, emoji dan kurung dibuang.
+function tutorUcap(t) {
+  return tutorRapi(t)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+    .replace(/[()[\]]/g, ', ')
+    .replace(/(\d),(\d)/g, '$1 koma $2')
+    .replace(/(\d)\s*%/g, '$1 persen')
+    .replace(/≥/g, ' lebih dari atau sama dengan ').replace(/≤/g, ' kurang dari atau sama dengan ')
+    .replace(/>/g, ' lebih dari ').replace(/</g, ' kurang dari ').replace(/±/g, ' kurang lebih ')
+    .replace(/(\d)\s*\/\s*(\d)/g, '$1 per $2')
+    .replace(/(\d)\s*-\s*(\d)/g, '$1 sampai $2')
+    .replace(/(\d)\s*mg\b/g, '$1 miligram').replace(/(\d)\s*mL\b/gi, '$1 mililiter').replace(/(\d)\s*kg\b/g, '$1 kilogram').replace(/\/\s*(kgBB|kg)\b/g, ' per kilogram berat badan')
+    .replace(/\bdll\b\.?/gi, 'dan lain-lain').replace(/\bmis\.\s*/gi, 'misalnya ').replace(/\byg\b/gi, 'yang')
+    .replace(/\b(?=[A-Za-z]*[A-Z][A-Za-z]*[A-Z])[A-Za-z]{2,6}\b/g, (w) => w.toUpperCase().split('').join(' '))
+    .replace(/\s*,\s*,+/g, ', ').replace(/\s{2,}/g, ' ').trim();
+}
 const TUTOR_MAX = 650;
 const TUTOR_POS = 'ck-tutor-pos';
 const TUTOR_SUARA = 'ck-tutor-suara';
@@ -2510,7 +2541,19 @@ function tutorPosLoad() { try { return JSON.parse(localStorage.getItem(TUTOR_POS
 function tutorPosSave(id, i) { try { const m = tutorPosLoad(); m[id] = i; localStorage.setItem(TUTOR_POS, JSON.stringify(m)); } catch {} }
 function tutorVoice() {
   const vs = window.speechSynthesis?.getVoices?.() || [];
-  return vs.find((v) => /^id/i.test(v.lang) && /google|natural|online/i.test(v.name)) || vs.find((v) => /^id/i.test(v.lang)) || null;
+  const id = vs.filter((v) => /^id([-_]|$)/i.test(v.lang));
+  return id.find((v) => /google|natural|online|premium|enhanced/i.test(v.name)) || id.find((v) => v.localService) || id[0] || null;
+}
+// Daftar suara dimuat terlambat di banyak peramban: tunggu sebentar sebelum memutuskan.
+function tutorVoiceReady() {
+  const synth = window.speechSynthesis;
+  if (!synth) return Promise.resolve(null);
+  if (synth.getVoices().length) return Promise.resolve(tutorVoice());
+  return new Promise((res) => {
+    const done = () => { synth.removeEventListener?.('voiceschanged', done); res(tutorVoice()); };
+    synth.addEventListener?.('voiceschanged', done);
+    setTimeout(done, 1500);
+  });
 }
 // Poin slide yang dibuka satu per satu: paragraf, butir daftar tingkat atas, tabel, gambar.
 function tutorPoin(root) {
@@ -2569,7 +2612,7 @@ async function renderTutor(id) {
 
   const konteks = (s) => `Catatan: ${n.title}\nBagian: ${s.title}${s.parts > 1 ? ` (bagian ${s.part} dari ${s.parts})` : ''}\n\nISI SLIDE:\n${s.text}`;
   const ambil = (s) => {
-    const h = 'v2' + tutorHash(n.title + '|' + s.title + '|' + s.text);
+    const h = 'v3' + tutorHash(n.title + '|' + s.title + '|' + s.text);
     if (cache[h]) return Promise.resolve(cache[h]);
     if (pending.has(h)) return pending.get(h);
     const p = (async () => {
@@ -2581,18 +2624,32 @@ async function renderTutor(id) {
     pending.set(h, p);
     return p;
   };
-  const speak = (text) => new Promise((res) => {
-    if (!synth || !text) { res(); return; }
+  // Dibacakan per kalimat (kalimat panjang sering terpotong atau berlogat aneh di Chrome) dengan suara bahasa Indonesia saja.
+  let tanpaSuaraId = false;
+  const speak = async (text) => {
+    if (!synth || !text) return;
     stopSpeech();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'id-ID';
-    const v = tutorVoice();
-    if (v) u.voice = v;
-    u.rate = 1.02;
-    u.onstart = () => mood('talk');
-    u.onend = u.onerror = () => { mood('idle'); res(); };
-    synth.speak(u);
-  });
+    const v = await tutorVoiceReady();
+    if (!v) {
+      if (!tanpaSuaraId) { tanpaSuaraId = true; toast('HP-mu belum punya suara bahasa Indonesia. Pasang lewat Pengaturan > Text-to-speech (Android) atau Aksesibilitas > Konten Lisan (iPhone).', 7000); }
+      return;
+    }
+    const my = token;
+    for (const k of tutorKalimat(text)) {
+      if (my !== token || (!suara && !auto)) break;
+      await new Promise((res) => {
+        const u = new SpeechSynthesisUtterance(tutorUcap(k));
+        u.lang = v.lang;
+        u.voice = v;
+        u.rate = 0.95;
+        u.pitch = 1.05;
+        u.onstart = () => mood('talk');
+        u.onend = u.onerror = () => res();
+        synth.speak(u);
+      });
+    }
+    mood('idle');
+  };
 
   // Status slide: poin yang sudah dibuka, dan apakah kuisnya sudah dijawab (atau tidak ada kuis).
   let poin = [], buka = 0, kuisBeres = false, adaKuis = false, token = 0;
@@ -2605,7 +2662,7 @@ async function renderTutor(id) {
     $('#tt-prev').disabled = i === 0;
     const nx = $('#tt-next');
     if (!lengkap()) { nx.textContent = `Buka poin (${buka}/${poin.length})`; nx.disabled = false; }
-    else if (adaKuis && !kuisBeres) { nx.textContent = 'Jawab kuis dulu'; nx.disabled = true; }
+    else if (adaKuis && !kuisBeres) { nx.textContent = 'Jawab kuis ⤴'; nx.disabled = true; }
     else { nx.textContent = i === slides.length - 1 ? 'Selesai 🎉' : 'Lanjut ▶'; nx.disabled = false; }
     $('#tt-score').textContent = dijawab ? `⭐ ${skor}/${dijawab}` : '';
     dots.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('now', k === i); b.classList.toggle('done', k < i); });
@@ -2666,7 +2723,7 @@ async function renderTutor(id) {
     }
     if (my !== token) return;
     const d = tutorPisah(raw);
-    host.innerHTML = `<div class="tt-bub">${tutorFace('idle')}<div class="tt-say">${d.narasi.split(/\n+/).map((p) => `<p>${inlineHtml(p)}</p>`).join('')}</div></div>`;
+    host.innerHTML = `<div class="tt-bub">${tutorFace('idle')}<div class="tt-chat">${tutorKalimat(d.narasi).map((p, k) => `<p class="tt-say" style="animation-delay:${k * 0.7}s">${inlineHtml(p)}</p>`).join('')}</div></div>`;
     if (d.opsi.length) {
       adaKuis = true;
       const q = $('#tt-quiz');
@@ -2681,7 +2738,7 @@ async function renderTutor(id) {
         if (!ok) b.classList.add('salah');
         const fb = $('#tq-fb');
         fb.classList.remove('hidden');
-        fb.innerHTML = `${ok ? '✅ Tepat!' : `❌ Belum tepat, jawabannya ${d.benar}.`} ${inlineHtml(d.alasan || '')}`;
+        fb.innerHTML = `${ok ? '✅ Tepat!' : `❌ Belum tepat, jawabannya ${d.benar}.`} ${inlineHtml(tutorRapi(d.alasan || ''))}`;
         mood(ok ? 'happy' : 'oops');
         if (ok) q.querySelector('.tq-card').classList.add('pop');
         setBtn();
@@ -2735,7 +2792,7 @@ async function renderTutor(id) {
     try { localStorage.setItem(TUTOR_SUARA, suara ? '1' : '0'); } catch {}
     setBtn();
     if (!suara) { stopSpeech(); mood('idle'); }
-    else { const say = $('#tt-host .tt-say'); if (say) speak(say.textContent); }
+    else { const say = $('#tt-host .tt-chat'); if (say) speak([...say.children].map((x) => x.textContent).join('\n')); }
   };
   $('#tt-auto').onclick = () => {
     if (noKey) { toast('Putar otomatis butuh API key Tanya AI'); return; }
@@ -2763,8 +2820,8 @@ async function renderTutor(id) {
     try {
       const r = await tanya.ask({ keys: await tanyaKeys(), available: (await db.getMeta('tanyaModels')) || {}, system: TUTOR_TANYA,
         messages: [{ role: 'user', content: `${konteks(slides[i])}\n\nPertanyaanku: ${q}` }] });
-      ans.innerHTML = `${tutorFace('idle')}<div class="tt-say">${String(r.text).replace(/\*\*/g, '').split(/\n+/).filter(Boolean).map((p) => `<p>${inlineHtml(p)}</p>`).join('')}</div>`;
-      if (suara) speak(ans.querySelector('.tt-say').textContent);
+      ans.innerHTML = `${tutorFace('idle')}<div class="tt-chat">${tutorKalimat(r.text).map((p, k) => `<p class="tt-say" style="animation-delay:${k * 0.5}s">${inlineHtml(p)}</p>`).join('')}</div>`;
+      if (suara) speak(r.text);
     } catch (err) {
       ans.innerHTML = `${tutorFace('oops')}<div class="tt-say"><p>${/API key/i.test(String(err?.message || err)) ? 'Aku butuh API key Tanya AI dulu. <a href="#/ai/tanya">Isi API key</a>' : 'Gagal menghubungi AI. Coba lagi.'}</p></div>`;
     }
