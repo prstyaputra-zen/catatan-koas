@@ -1,5 +1,5 @@
 // Service worker: menyimpan seluruh aplikasi di perangkat agar terbuka tanpa internet.
-const CACHE = 'catatan-koas-v43';
+const CACHE = 'catatan-koas-v44';
 const ASSETS = [
   './',
   'index.html',
@@ -76,4 +76,64 @@ self.addEventListener('fetch', (e) => {
       return res || (e.request.mode === 'navigate' ? cache.match('index.html') : Response.error());
     }),
   );
+});
+
+// ---------- Pengingat latihan harian ----------
+// Dipanggil browser secara berkala (Periodic Background Sync). Notifikasi dikirim sekali sehari setelah jam pilihan,
+// hanya bila hari itu belum latihan. Pengaturan dibaca dari IndexedDB yang sama dengan aplikasi (store "meta").
+function bacaMeta(key) {
+  return new Promise((resolve) => {
+    const req = indexedDB.open('catatan-koas');
+    req.onerror = () => resolve(undefined);
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('meta')) { db.close(); resolve(undefined); return; }
+      const r = db.transaction('meta').objectStore('meta').get(key);
+      r.onsuccess = () => { db.close(); resolve(r.result && r.result.value); };
+      r.onerror = () => { db.close(); resolve(undefined); };
+    };
+  });
+}
+function tulisMeta(key, value) {
+  return new Promise((resolve) => {
+    const req = indexedDB.open('catatan-koas');
+    req.onerror = () => resolve();
+    req.onsuccess = () => {
+      const db = req.result;
+      const t = db.transaction('meta', 'readwrite');
+      t.objectStore('meta').put({ key, value });
+      t.oncomplete = () => { db.close(); resolve(); };
+      t.onerror = () => { db.close(); resolve(); };
+    };
+  });
+}
+const tglLokal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+async function cekPengingat() {
+  const cfg = await bacaMeta('pengingat');
+  if (!cfg || !cfg.on) return;
+  const now = new Date();
+  const [h, m] = String(cfg.jam || '19:00').split(':').map(Number);
+  if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return;
+  const hari = tglLokal(now);
+  if ((await bacaMeta('latihanTerakhir')) === hari || (await bacaMeta('pengingatTerkirim')) === hari) return;
+  await self.registration.showNotification('🔥 Waktunya latihan 5 menit', {
+    body: 'Kuis 1 menit + 1 pasien Jaga IGD. Jangan putus beruntunmu hari ini.',
+    icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'pengingat-harian', data: { url: './#/jaga' },
+  });
+  await tulisMeta('pengingatTerkirim', hari);
+}
+
+self.addEventListener('periodicsync', (e) => {
+  if (e.tag === 'pengingat-harian') e.waitUntil(cekPengingat());
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const win = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (win) { win.navigate(url).catch(() => {}); return win.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

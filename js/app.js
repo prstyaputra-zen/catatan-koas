@@ -10,7 +10,7 @@ import * as github from './github.js';
 import * as tanya from './tanya.js';
 import { DOC_ACCEPT, DOC_LABEL, docTypeOf, extractDocument, openPdf, closePdf, pageMatchRects, renderPdfPageToBlob, extractDocImages } from './docs.js';
 
-const APP_VERSION = '0.26.0';
+const APP_VERSION = '0.27.0';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },
@@ -575,7 +575,7 @@ function renderResults() {
     box.innerHTML = head + `<div class="empty small"><p>Tidak ada catatan yang cocok dengan “${esc(state.query)}”.</p></div>`;
     return;
   }
-  box.innerHTML = quickBannerHtml() + kuisBannerHtml() + head + items.slice(0, 150).map((n) => cardHtml(n, terms)).join('');
+  box.innerHTML = quickBannerHtml() + harianBannerHtml() + head + items.slice(0, 150).map((n) => cardHtml(n, terms)).join('');
   box.onclick = (e) => {
     const hit = e.target.closest('.sec-hit');
     if (hit) state.jumpSec = hit.dataset.sec;
@@ -2039,6 +2039,7 @@ async function renderKuis(baru = false) {
       return;
     }
     if (sesi.i >= kartu.length) {
+      if (!sesi.selesai) tandaiLatihan('kuis');
       sesi.selesai = true; simpanSesi(sesi);
       const { benar } = sesi, sempurna = benar === kartu.length;
       const salah = kartu.filter((_, j) => sesi.hasil[j] === false);
@@ -2104,11 +2105,310 @@ async function renderKuis(baru = false) {
   };
   tampil();
 }
-function kuisBannerHtml() {
-  if (state.query.trim() || !state.notes.size) return '';
-  const { kartu, jatuh } = sesiKuis();
-  if (!kartu.length) return '';
-  return `<a class="kuis-banner" href="#/kuis/baru"><span class="big">🃏</span><span class="grow"><b>Kuis hari ini</b><small>${kartu.length} soal pilihan ganda · 1 menit</small></span>${icon('chevron')}</a>`;
+
+// ---------- Latihan harian: target, beruntun (streak), dan pengingat ----------
+// Satu hari dihitung "latihan" bila sesi kuis atau satu kasus Jaga IGD selesai. Tanggal disimpan per perangkat;
+// tanggal terakhir juga ditaruh di IndexedDB agar service worker tahu apakah pengingat masih perlu dikirim.
+
+const LATIHAN_KEY = 'ck-latihan';
+const tglLokal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function loadLatihan() { try { return JSON.parse(localStorage.getItem(LATIHAN_KEY) || '{}'); } catch { return {}; } }
+
+// jenis: 'kuis' | 'jaga'
+function tandaiLatihan(jenis) {
+  const data = loadLatihan();
+  const hari = tglLokal();
+  data[hari] = { ...(data[hari] || {}), [jenis]: true };
+  // Simpan secukupnya (setahun terakhir).
+  const keys = Object.keys(data).sort();
+  keys.slice(0, Math.max(0, keys.length - 400)).forEach((k) => delete data[k]);
+  try { localStorage.setItem(LATIHAN_KEY, JSON.stringify(data)); } catch { /* diblokir */ }
+  db.setMeta('latihanTerakhir', hari).catch(() => {});
+}
+
+// Beruntun: hari berturut-turut sampai hari ini (atau kemarin, bila hari ini belum latihan).
+function hitungBeruntun() {
+  const data = loadLatihan();
+  const d = new Date();
+  if (!data[tglLokal(d)]) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (data[tglLokal(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+function harianBannerHtml() {
+  if (state.query.trim() || ![...state.notes.values()].some((n) => !n.quick)) return '';
+  const hariIni = loadLatihan()[tglLokal()] || {};
+  const streak = hitungBeruntun();
+  const { kartu } = sesiKuis();
+  const selesai = hariIni.kuis || hariIni.jaga;
+  const item = (done, href, ic, label, sub) => `<a class="harian-item ${done ? 'done' : ''}" href="${href}"><span class="hi-ic" aria-hidden="true">${done ? '✓' : ic}</span><span class="grow"><b>${label}</b><small>${sub}</small></span>${icon('chevron')}</a>`;
+  return `<section class="harian" aria-label="Latihan harian">
+    <div class="harian-head">
+      <span class="harian-api ${streak ? 'on' : ''}" title="Hari beruntun">🔥 ${streak}</span>
+      <span class="grow"><b>${selesai ? 'Latihan hari ini beres' : 'Latihan hari ini'}</b><small>${streak ? `${streak} hari beruntun${selesai ? '' : '. Jangan putus hari ini!'}` : 'Mulai beruntunmu hari ini'}</small></span>
+      <a class="harian-bell" href="#/pengingat" aria-label="Atur pengingat harian" title="Pengingat">🔔</a>
+    </div>
+    ${item(hariIni.kuis, '#/kuis/baru', '🃏', 'Kuis 1 menit', kartu.length ? `${kartu.length} soal dari catatanmu` : 'Soal dari catatanmu')}
+    ${item(hariIni.jaga, '#/jaga', '🚑', 'Jaga IGD', 'Satu pasien, kamu yang memutuskan · ±3 menit')}
+  </section>`;
+}
+
+// ----- Pengingat -----
+// Notifikasi harian dikirim oleh service worker lewat Periodic Background Sync (Chrome/Edge Android & desktop untuk
+// aplikasi yang terpasang). Waktunya diatur browser, jadi bisa meleset; karena itu ada cadangan pengingat kalender (.ics).
+
+const pengingatDukung = () => 'serviceWorker' in navigator && 'Notification' in window && 'periodicSync' in ServiceWorkerRegistration.prototype;
+
+async function aktifkanPengingat(jam) {
+  if (!('Notification' in window)) throw new Error('Browser ini tidak mendukung notifikasi');
+  const izin = await Notification.requestPermission();
+  if (izin !== 'granted') throw new Error('Izin notifikasi ditolak. Aktifkan di pengaturan browser untuk situs ini.');
+  const reg = await navigator.serviceWorker.ready;
+  let periodic = false;
+  if ('periodicSync' in reg) {
+    try {
+      const st = await navigator.permissions.query({ name: 'periodic-background-sync' });
+      if (st.state === 'granted') { await reg.periodicSync.register('pengingat-harian', { minInterval: 60 * 60 * 1000 }); periodic = true; }
+    } catch { /* tidak didukung */ }
+  }
+  await db.setMeta('pengingat', { on: true, jam, periodic });
+  return periodic;
+}
+
+async function matikanPengingat() {
+  await db.setMeta('pengingat', { on: false, jam: ((await db.getMeta('pengingat')) || {}).jam || '19:00' });
+  try { const reg = await navigator.serviceWorker.ready; await reg.periodicSync?.unregister('pengingat-harian'); } catch { /* abaikan */ }
+}
+
+function icsPengingat(jam) {
+  const [h, m] = jam.split(':');
+  const d = new Date();
+  const mulai = `${tglLokal(d).replace(/-/g, '')}T${h}${m}00`;
+  const url = location.href.split('#')[0] + '#/jaga';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Catatan Koas//Pengingat//ID', 'BEGIN:VEVENT',
+    `UID:latihan-harian-${Date.now()}@catatan-koas`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')}`,
+    `DTSTART:${mulai}`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY', 'SUMMARY:🔥 Latihan koas 5 menit',
+    `DESCRIPTION:Kuis 1 menit + 1 kasus Jaga IGD. Buka: ${url}`, `URL:${url}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Latihan koas 5 menit', 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+
+async function renderPengingat() {
+  releaseUrls();
+  const cfg = (await db.getMeta('pengingat')) || { on: false, jam: '19:00' };
+  const izin = 'Notification' in window ? Notification.permission : 'unsupported';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  view().innerHTML = `
+    <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">🔔 Pengingat harian</span></div>
+    <div class="settings pengingat">
+      <section>
+        <h3>Jam pengingat</h3>
+        <label class="field"><span>Ingatkan aku setiap hari pukul</span><input type="time" id="pg-jam" value="${esc(cfg.jam || '19:00')}"></label>
+        <p class="hint">Pengingat hanya dikirim bila hari itu kamu belum latihan.</p>
+      </section>
+      <section>
+        <h3>Notifikasi dari aplikasi</h3>
+        ${pengingatDukung() ? '' : `<p class="hint">⚠️ ${ios ? 'Di iPhone, aplikasi web tidak bisa mengirim notifikasi terjadwal tanpa server.' : 'Browser ini tidak mendukung notifikasi terjadwal.'} Pakai pengingat kalender di bawah; cara itu paling andal.</p>`}
+        <p>Status: <b id="pg-status">${cfg.on ? (cfg.periodic ? 'Aktif' : 'Aktif, tapi browser belum mengizinkan jadwal latar belakang') : 'Mati'}</b>${izin === 'denied' ? ' · izin notifikasi diblokir' : ''}</p>
+        <div class="row-btns">
+          <button type="button" class="btn" id="pg-on" ${pengingatDukung() ? '' : 'disabled'}>${cfg.on ? 'Simpan jam' : 'Aktifkan notifikasi'}</button>
+          ${cfg.on ? '<button type="button" class="btn ghost" id="pg-off">Matikan</button>' : ''}
+          <button type="button" class="btn ghost" id="pg-test" ${'Notification' in window ? '' : 'disabled'}>Coba notifikasi</button>
+        </div>
+        <p class="hint">Bekerja di Chrome/Edge bila Catatan Koas <b>dipasang</b> (Tambahkan ke layar utama). Browser menentukan sendiri waktu pemeriksaannya, kira-kira beberapa kali sehari, jadi notifikasi bisa datang agak terlambat dari jam yang dipilih.</p>
+      </section>
+      <section>
+        <h3>Pengingat kalender (paling andal)</h3>
+        <p>Unduh acara berulang setiap hari dengan alarm, lalu buka filenya untuk menambahkannya ke Google Calendar atau Kalender iPhone. Tautannya langsung membuka Jaga IGD.</p>
+        <button type="button" class="btn ghost" id="pg-ics">📅 Tambah ke kalender</button>
+      </section>
+    </div>`;
+  const jam = () => $('#pg-jam').value || '19:00';
+  $('#pg-jam').onchange = async () => { const c = (await db.getMeta('pengingat')) || {}; await db.setMeta('pengingat', { ...c, jam: jam() }); toast('Jam disimpan'); };
+  $('#pg-on').onclick = async () => {
+    try {
+      const periodic = await aktifkanPengingat(jam());
+      toast(periodic ? `Pengingat aktif pukul ${jam()}` : 'Notifikasi diizinkan, tapi browser belum mengizinkan jadwal latar belakang. Pasang aplikasinya dulu, atau pakai pengingat kalender.', 6000);
+      renderPengingat();
+    } catch (e) { toast(e.message, 6000); }
+  };
+  if ($('#pg-off')) $('#pg-off').onclick = async () => { await matikanPengingat(); toast('Pengingat dimatikan'); renderPengingat(); };
+  $('#pg-test').onclick = async () => {
+    if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') { toast('Izin notifikasi ditolak'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    reg.showNotification('🔥 Waktunya latihan 5 menit', { body: 'Contoh pengingat: kuis 1 menit + 1 kasus Jaga IGD.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'pengingat-harian', data: { url: './#/jaga' } });
+  };
+  $('#pg-ics').onclick = () => {
+    const blob = new Blob([icsPengingat(jam())], { type: 'text/calendar' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'latihan-koas-harian.ics';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+}
+
+// ---------- Jaga IGD: simulasi kasus dari catatan sendiri ----------
+// AI berperan sebagai dokter jaga senior: menyajikan pasien dari isi satu catatan, bertanya bertahap
+// (anamnesis → pemeriksaan → diagnosis → tatalaksana → disposisi/KIE), menilai tiap jawaban, lalu memberi skor
+// dan menunjuk bagian catatan yang perlu dibaca ulang.
+
+const JAGA_SESI = 'ck-jaga-sesi';
+const JAGA_LANGKAH = 5;
+const JAGA_SISTEM = `Kamu dokter jaga senior di IGD rumah sakit Indonesia yang sedang membimbing koas lewat simulasi kasus.
+Bahan kasus HANYA dari catatan yang diberikan. Jangan memakai fakta, angka, atau dosis yang tidak ada di catatan.
+Alur ${JAGA_LANGKAH} langkah, SATU pertanyaan per giliran:
+1. Sajikan pasien (usia, jenis kelamin, keluhan utama, sedikit konteks) tanpa menyebut diagnosis, lalu tanya: apa yang ditanyakan/digali dulu?
+2. Beri hasil anamnesis dan tanda vital/pemeriksaan fisik, tanya pemeriksaan penunjang atau temuan kunci.
+3. Beri hasil penunjang, minta diagnosis kerja (lengkap dengan derajat/etiologi bila ada di catatan).
+4. Minta tatalaksana awal (obat, dosis, rute) atau tindakan pertama.
+5. Minta disposisi (rawat inap/jalan/rujuk) atau KIE, sesuai catatan.
+Setiap giliran setelah koas menjawab, mulai dengan baris "Nilai: ✅" (tepat), "Nilai: 🟡" (sebagian), atau "Nilai: ❌" (keliru), lalu 1-3 kalimat koreksi singkat dari catatan, lalu data berikutnya dan pertanyaan berikutnya.
+Bila koas menjawab "tidak tahu" atau "lewati", beri nilai ❌, jelaskan jawabannya, dan lanjut.
+Setelah jawaban langkah ${JAGA_LANGKAH} dinilai, tutup dengan tepat tiga baris ini:
+SKOR: <jumlah ✅ ditambah setengah jumlah 🟡>/${JAGA_LANGKAH}
+BACA: <judul bagian catatan yang paling perlu dibaca ulang; pisahkan dengan titik koma; tulis persis seperti judul di catatan>
+PESAN: <satu kalimat penyemangat yang spesifik>
+Gaya: bahasa Indonesia lisan yang ringkas seperti konsulen di IGD, maksimal 90 kata per giliran. Jangan pernah memberi identitas pasien.`;
+
+function simpanJaga(s) { try { sessionStorage.setItem(JAGA_SESI, JSON.stringify(s)); } catch { /* diblokir */ } }
+function ambilJaga() { try { return JSON.parse(sessionStorage.getItem(JAGA_SESI) || 'null'); } catch { return null; } }
+function hapusJaga() { try { sessionStorage.removeItem(JAGA_SESI); } catch { /* diblokir */ } }
+
+// Catatan yang cocok jadi kasus: punya bagian klinis dan cukup panjang. Yang kuisnya jatuh tempo didahulukan.
+function kandidatJaga() {
+  const data = loadKuis(), now = Date.now();
+  return [...state.notes.values()]
+    .filter((n) => !n.quick && visibleBody(n.body, n.type).length > 300 && /diagnosis|tatalaksana|terapi|penatalaksanaan/i.test(n.body))
+    .map((n) => ({ n, s: (Object.entries(data).some(([id, v]) => id.startsWith(n.id + '|') && v.due <= now) ? 0 : 1) + Math.random() }))
+    .sort((a, b) => a.s - b.s)
+    .map((x) => x.n);
+}
+
+async function renderJaga() {
+  releaseUrls();
+  const sesi = ambilJaga();
+  if (sesi && state.notes.has(sesi.noteId)) return jagaChat(sesi);
+  const list = kandidatJaga();
+  view().innerHTML = `
+    <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">🚑 Jaga IGD</span></div>
+    <div class="jaga">
+      <div class="jaga-intro">
+        <p><b>Kamu koas jaga. Satu pasien datang.</b> Jawab pertanyaan dokter jaga langkah demi langkah: anamnesis, pemeriksaan, diagnosis, tatalaksana, lalu disposisi. Kasusnya dibuat dari catatanmu sendiri, dan di akhir kamu dapat skor plus bagian catatan yang perlu dibaca ulang.</p>
+        <button type="button" class="btn jaga-go" id="jg-acak" ${list.length ? '' : 'disabled'}>🎲 Pasien acak</button>
+      </div>
+      ${list.length ? `<h4 class="qpick-h">Atau pilih topik</h4><input type="search" id="jg-q" class="qpick-q" placeholder="Cari topik…" autocomplete="off"><div class="qpick-list" id="jg-list"></div>`
+    : '<div class="empty small"><p>Belum ada catatan yang cukup lengkap (butuh bagian Diagnosis atau Tatalaksana). Tambah catatan materi dulu, misalnya lewat Tempel dari AI.</p></div>'}
+    </div>`;
+  if (!list.length) return;
+  const show = () => {
+    const t = normalize($('#jg-q').value || '');
+    const rows = list.filter((n) => !t || normalize(`${n.title} ${n.stase} ${n.tags.join(' ')}`).includes(t)).slice(0, 40);
+    $('#jg-list').innerHTML = rows.map((n) => `<button type="button" class="qpick-row" data-id="${esc(n.id)}"><span>${(TYPES[n.type] || TYPES.bebas).icon}</span><span class="grow">${esc(judulEYD(n.title))}${n.stase ? ` <small class="muted">· ${esc(n.stase)}</small>` : ''}</span></button>`).join('') || '<p class="muted">Tidak ada yang cocok.</p>';
+  };
+  $('#jg-q').addEventListener('input', show);
+  $('#jg-list').addEventListener('click', (e) => { const b = e.target.closest('.qpick-row'); if (b) mulaiJaga(b.dataset.id); });
+  $('#jg-acak').onclick = () => mulaiJaga(list[0].id);
+  show();
+}
+
+function mulaiJaga(noteId) {
+  const sesi = { noteId, msgs: [], langkah: 0, selesai: false, mulai: Date.now() };
+  simpanJaga(sesi);
+  jagaChat(sesi, true);
+}
+
+function jagaMsgHtml(m) {
+  if (m.role === 'user') return `<div class="jg-msg me"><div class="jg-bub">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
+  const txt = m.content.replace(/^(SKOR|BACA|PESAN):.*$/gm, '').trim();
+  const nilai = txt.match(/^Nilai:\s*(✅|🟡|❌)/);
+  return `<div class="jg-msg ai ${nilai ? 'n-' + { '✅': 'ok', '🟡': 'mid', '❌': 'x' }[nilai[1]] : ''}"><span class="jg-av" aria-hidden="true">🩺</span><div class="jg-bub body">${renderBody(txt.replace(/^Nilai:\s*/, ''), null, 'bebas')}</div></div>`;
+}
+
+async function jagaChat(sesi, kirimAwal = false) {
+  const n = state.notes.get(sesi.noteId);
+  view().innerHTML = `
+    <div class="topbar"><button type="button" class="iconbtn" id="jg-back" aria-label="Keluar" title="Keluar">${icon('back')}</button><span class="grow crumb">🚑 ${esc(judulPendek(n.title))}</span><span class="jg-step" id="jg-step"></span></div>
+    <div class="jaga jaga-chat"><div class="jg-log" id="jg-log" aria-live="polite"></div><div id="jg-end"></div></div>
+    <form class="jg-input" id="jg-form" onsubmit="return false">
+      <textarea id="jg-text" rows="2" placeholder="Jawabanmu… (boleh singkat, atau ketik 'lewati')" aria-label="Jawaban"></textarea>
+      <button type="submit" class="btn" id="jg-send">Kirim</button>
+    </form>`;
+  const log = $('#jg-log');
+  const step = () => { $('#jg-step').textContent = sesi.selesai ? 'Selesai' : `Langkah ${Math.min(sesi.langkah + 1, JAGA_LANGKAH)}/${JAGA_LANGKAH}`; };
+  const paint = () => { log.innerHTML = sesi.msgs.map(jagaMsgHtml).join(''); step(); };
+  paint();
+  $('#jg-back').onclick = () => {
+    if (!sesi.selesai && sesi.msgs.length > 1 && !confirm('Keluar dari kasus ini? Kemajuannya hilang.')) return;
+    hapusJaga();
+    location.hash = '#/jaga';
+  };
+  const konteks = `Catatan: ${n.title}\n${tanya.pickSections(n.body, new Set(), 6000)}`;
+  const tanyaAi = async () => {
+    const status = document.createElement('div');
+    status.className = 'jg-msg ai typing';
+    status.innerHTML = '<span class="jg-av" aria-hidden="true">🩺</span><div class="jg-bub"><span class="dots"><i></i><i></i><i></i></span></div>';
+    log.appendChild(status);
+    status.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    $('#jg-send').disabled = true;
+    try {
+      const msgs = [{ role: 'user', content: `${konteks}\n\nMulai kasusnya sekarang (langkah 1).` }, ...sesi.msgs];
+      const r = await tanya.ask({ keys: await tanyaKeys(), available: (await db.getMeta('tanyaModels')) || {}, system: JAGA_SISTEM, messages: msgs });
+      sesi.msgs.push({ role: 'assistant', content: r.text });
+      if (/^SKOR:/m.test(r.text)) sesi.selesai = true;
+      simpanJaga(sesi);
+    } catch (e) {
+      status.remove();
+      const msg = String(e?.message || e);
+      toast(/API key/i.test(msg) ? 'Isi API key Gemini atau Groq dulu di Tanya AI' : 'Gagal menghubungi AI. Coba kirim lagi.', 5000);
+      if (/API key/i.test(msg)) log.insertAdjacentHTML('beforeend', '<p class="hint">Jaga IGD memakai API key gratis yang sama dengan Tanya AI. <a href="#/ai/tanya">Isi API key</a></p>');
+      $('#jg-send').disabled = false;
+      return;
+    }
+    paint();
+    $('#jg-send').disabled = false;
+    log.lastElementChild?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (sesi.selesai) akhir();
+    else $('#jg-text').focus({ preventScroll: true });
+  };
+  const akhir = () => {
+    tandaiLatihan('jaga');
+    $('#jg-form').classList.add('hidden');
+    const last = sesi.msgs[sesi.msgs.length - 1].content;
+    const skor = last.match(/^SKOR:\s*([\d.,]+)\s*\/\s*(\d+)/m);
+    const baca = (last.match(/^BACA:\s*(.+)$/m)?.[1] || '').split(/;\s*/).map((x) => x.trim().replace(/^["“]|["”]$/g, '')).filter(Boolean);
+    const pesan = last.match(/^PESAN:\s*(.+)$/m)?.[1] || '';
+    const secs = sectionsOf(n.body, n.type).filter((x) => x.title);
+    const cari = (t) => secs.find((x) => x.title.replace(/\*\*/g, '').toLowerCase().includes(t.toLowerCase()) || t.toLowerCase().includes(x.title.replace(/\*\*/g, '').toLowerCase()));
+    const nilai = skor ? parseFloat(skor[1].replace(',', '.')) : null;
+    const streak = hitungBeruntun();
+    $('#jg-end').innerHTML = `<div class="kuis-panel kuis-akhir jg-akhir">
+      <div class="kuis-emoji">${nilai == null ? '🩺' : nilai >= 4 ? '🏆' : nilai >= 2.5 ? '💪' : '📖'}</div>
+      ${skor ? `<div class="kuis-skor-besar"><b>${esc(skor[1])}</b>/${esc(skor[2])}</div>` : ''}
+      ${pesan ? `<p class="kuis-pesan">${esc(pesan)}</p>` : ''}
+      <p class="kuis-streak">🔥 ${streak} hari beruntun</p>
+      ${baca.length ? `<div class="kuis-ulang"><h3>Baca ulang 1 menit</h3>${baca.map((t) => { const s = cari(t); return `<button type="button" class="kuis-ulang-item" data-sec="${esc(s?.key || '')}"><span>${esc(judulEYD(s ? s.title.replace(/\*\*/g, '') : t))}</span><small>${esc(judulPendek(n.title))} ›</small></button>`; }).join('')}</div>` : ''}
+      <div class="kuis-aksi"><button type="button" class="kuis-btn ghost" id="jg-lagi">Pasien berikutnya</button><a class="kuis-btn" href="#/" id="jg-done">Selesai</a></div></div>`;
+    $('#jg-end').querySelectorAll('[data-sec]').forEach((b) => (b.onclick = () => { state.anchor = b.dataset.sec || null; location.hash = '#/catatan/' + n.id; }));
+    $('#jg-lagi').onclick = () => { hapusJaga(); const next = kandidatJaga().find((x) => x.id !== n.id) || n; mulaiJaga(next.id); };
+    $('#jg-done').onclick = hapusJaga;
+    $('#jg-end').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+  $('#jg-form').addEventListener('submit', () => {
+    const t = $('#jg-text').value.trim();
+    if (!t || $('#jg-send').disabled) return;
+    sesi.msgs.push({ role: 'user', content: t });
+    sesi.langkah++;
+    simpanJaga(sesi);
+    $('#jg-text').value = '';
+    paint();
+    tanyaAi();
+  });
+  $('#jg-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('#jg-form').requestSubmit(); } });
+  if (sesi.selesai) { $('#jg-form').classList.add('hidden'); akhir(); }
+  else if (kirimAwal || !sesi.msgs.length || sesi.msgs[sesi.msgs.length - 1].role === 'user') tanyaAi();
 }
 
 // ---------- Alat: kalkulator klinis ----------
@@ -3996,6 +4296,8 @@ async function route() {
     case 'ubah': return renderEditor(arg);
     case 'pengaturan': return renderSettings();
     case 'kuis': return renderKuis(arg === 'baru');
+    case 'jaga': return renderJaga();
+    case 'pengingat': return renderPengingat();
     case 'ai': return arg === 'jenis-stase' ? renderTaxonomy() : arg === 'tanya' ? (history.replaceState(null, '', '#/ai'), openTanya(), renderAi()) : renderAi();
     case 'cari':
       state.query = decodeURIComponent(arg || '');
