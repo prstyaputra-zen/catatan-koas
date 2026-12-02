@@ -10,7 +10,7 @@ import * as github from './github.js';
 import * as tanya from './tanya.js';
 import { DOC_ACCEPT, DOC_LABEL, docTypeOf, extractDocument, openPdf, closePdf, pageMatchRects, renderPdfPageToBlob, extractDocImages } from './docs.js';
 
-const APP_VERSION = '0.27.0';
+const APP_VERSION = '0.28.0';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },
@@ -977,7 +977,8 @@ function bindFolds(n, folds) {
 
 function modeBarHtml(mode) {
   const b = (m, ic, label) => `<button type="button" data-mode="${m}" aria-pressed="${mode === m}" title="${label} (Ctrl/⌘+E)">${icon(ic)}<span>${label}</span></button>`;
-  return `<nav class="modebar" aria-label="Mode catatan">${b('read', 'read', 'Baca')}${b('edit', 'edit', 'Ubah')}</nav>`;
+  const tutor = mode === 'read' ? `<button type="button" data-mode="tutor" aria-pressed="false" title="Mode Tutor: presentasi slide dengan penjelasan tutor">${icon('tutor')}<span>Tutor</span></button>` : '';
+  return `<nav class="modebar" aria-label="Mode catatan">${b('read', 'read', 'Baca')}${b('edit', 'edit', 'Ubah')}${tutor}</nav>`;
 }
 
 // Saat tidak dipakai, bilah menciut menjadi ikon mode aktif; ketuk, arahkan kursor, atau fokus keyboard untuk membukanya.
@@ -992,6 +993,7 @@ function bindModeBar(mode, id) {
     const b = e.target.closest('[data-mode]');
     if (!b) return;
     if (bar.classList.contains('compact')) { expand(); return; }
+    if (b.dataset.mode === 'tutor') { location.hash = '#/tutor/' + id; return; }
     if (b.dataset.mode !== mode) switchMode();
     else expand();
   };
@@ -2409,6 +2411,231 @@ async function jagaChat(sesi, kirimAwal = false) {
   $('#jg-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('#jg-form').requestSubmit(); } });
   if (sesi.selesai) { $('#jg-form').classList.add('hidden'); akhir(); }
   else if (kirimAwal || !sesi.msgs.length || sesi.msgs[sesi.msgs.length - 1].role === 'user') tanyaAi();
+}
+
+// ---------- Mode Tutor (0.28.0) ----------
+// Catatan dipresentasikan slide demi slide (satu bagian, dipecah bila panjang). Tutor AI menjelaskan isi slide
+// dengan bahasa lisan dan memberi satu pertanyaan cek; penjelasan bisa dibacakan (suara perangkat).
+// Tampilan baca biasa tidak berubah; mode ini dibuka dari bilah Baca/Ubah/Tutor.
+const TUTOR_SISTEM = `Kamu tutor klinis yang ramah untuk koas (dokter muda) di Indonesia. Kamu sedang mempresentasikan SATU slide dari catatan belajar, seperti dosen yang menjelaskan di depan kelas.
+Aturan:
+- Bahasa Indonesia lisan yang hangat dan jelas, sapa dengan "kamu". 70-140 kata. Tanpa markdown, tanpa daftar, tanpa salam pembuka.
+- Jangan membacakan ulang slide. Jelaskan maknanya: hubungkan sebab-akibat ("kenapa"), tunjukkan yang paling penting untuk jaga dan ujian, pakai analogi singkat bila membantu.
+- Hanya pakai fakta dan angka yang ada di slide atau konteks catatan. Jangan menambah dosis, angka, atau kriteria baru.
+- Tutup dengan dua baris terpisah:
+CEK: <satu pertanyaan singkat untuk mengecek pemahaman; jawabannya ada di slide>
+JAWAB: <jawaban singkatnya>`;
+const TUTOR_MAX = 650;
+const TUTOR_POS = 'ck-tutor-pos';
+const TUTOR_SUARA = 'ck-tutor-suara';
+
+function tutorSlides(n) {
+  const slides = [];
+  for (const s of sectionsOf(n.body, n.type)) {
+    if (!s.lines.length) continue;
+    // Baris tabel yang berurutan satu kesatuan; tidak dipotong di tengah.
+    const units = [];
+    for (const l of s.lines) {
+      const tbl = /^\s*\|/.test(l);
+      if (tbl && units.length && /^\s*\|/.test(units[units.length - 1])) units[units.length - 1] += '\n' + l;
+      else units.push(l);
+    }
+    const parts = [];
+    let cur = [], len = 0;
+    for (const u of units) {
+      if (len && len + u.length > TUTOR_MAX) { parts.push(cur); cur = []; len = 0; }
+      cur.push(u);
+      len += u.length;
+    }
+    if (cur.length) parts.push(cur);
+    parts.forEach((p, i) => slides.push({ key: s.key, title: s.title ? judulEYD(s.title) : 'Pembuka', text: p.join('\n'), part: i + 1, parts: parts.length }));
+  }
+  return slides;
+}
+
+const tutorHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+function tutorPisah(raw) {
+  const t = String(raw || '').replace(/\*\*/g, '').trim();
+  const cek = t.match(/^\s*CEK:\s*(.+)$/m)?.[1]?.trim() || '';
+  const jawab = t.match(/^\s*JAWAB:\s*(.+)$/m)?.[1]?.trim() || '';
+  const narasi = t.replace(/^\s*(CEK|JAWAB):.*$/gm, '').trim();
+  return { narasi, cek, jawab };
+}
+function tutorPosLoad() { try { return JSON.parse(localStorage.getItem(TUTOR_POS) || '{}'); } catch { return {}; } }
+function tutorPosSave(id, i) { try { const m = tutorPosLoad(); m[id] = i; localStorage.setItem(TUTOR_POS, JSON.stringify(m)); } catch {} }
+
+function tutorVoice() {
+  const vs = window.speechSynthesis?.getVoices?.() || [];
+  return vs.find((v) => /^id/i.test(v.lang) && /google|natural|online/i.test(v.name)) || vs.find((v) => /^id/i.test(v.lang)) || null;
+}
+
+async function renderTutor(id) {
+  releaseUrls();
+  const n = state.notes.get(id);
+  if (!n) { location.hash = '#/'; return; }
+  const slides = tutorSlides(n);
+  if (!slides.length) { toast('Catatan ini belum punya isi untuk dipresentasikan'); location.replace('#/catatan/' + id); return; }
+  let i = Math.min(tutorPosLoad()[id] || 0, slides.length - 1);
+  const cacheKey = 'tutor:' + id;
+  const cache = (await db.getMeta(cacheKey)) || {};
+  const pending = new Map();
+  const synth = window.speechSynthesis || null;
+  let suara = false, auto = false, noKey = false;
+  try { suara = localStorage.getItem(TUTOR_SUARA) === '1'; } catch {}
+  const t = TYPES[n.type] || TYPES.bebas;
+
+  view().innerHTML = `
+    <div class="topbar">
+      <a href="#/catatan/${esc(id)}" class="iconbtn" id="tt-back" aria-label="Kembali ke catatan" title="Kembali ke catatan">${icon('back')}</a>
+      <span class="grow crumb">🧑‍🏫 ${esc(judulPendek(n.title))}</span>
+      <span class="tt-count" id="tt-count" aria-live="polite"></span>
+    </div>
+    <div class="tt-progress" aria-hidden="true"><i id="tt-bar"></i></div>
+    <div class="tutor" id="tt">
+      <section class="tt-slide" id="tt-slide" aria-live="polite"></section>
+      <section class="tt-tutor" id="tt-tutor"></section>
+    </div>
+    <nav class="tt-ctrl" aria-label="Kendali presentasi">
+      <button type="button" class="btn ghost" id="tt-prev" aria-label="Slide sebelumnya">◀</button>
+      <button type="button" class="btn ghost" id="tt-voice" aria-pressed="false" title="Bacakan penjelasan tutor">🔈 Suara</button>
+      <button type="button" class="btn ghost" id="tt-auto" aria-pressed="false" title="Putar otomatis: dibacakan lalu lanjut sendiri">▶ Putar</button>
+      <button type="button" class="btn" id="tt-next" aria-label="Slide berikutnya">▶</button>
+    </nav>`;
+
+  const stopSpeech = () => { try { synth?.cancel(); } catch {} };
+  const leave = () => { auto = false; stopSpeech(); };
+  window.addEventListener('hashchange', leave, { once: true });
+
+  const konteks = (s) => `Catatan: ${n.title}\nBagian: ${s.title}${s.parts > 1 ? ` (bagian ${s.part} dari ${s.parts})` : ''}\n\nISI SLIDE:\n${s.text}`;
+  const ambil = (s) => {
+    const h = tutorHash(n.title + '|' + s.title + '|' + s.text);
+    if (cache[h]) return Promise.resolve(cache[h]);
+    if (pending.has(h)) return pending.get(h);
+    const p = (async () => {
+      const r = await tanya.ask({ keys: await tanyaKeys(), available: (await db.getMeta('tanyaModels')) || {}, system: TUTOR_SISTEM, messages: [{ role: 'user', content: konteks(s) }] });
+      cache[h] = r.text;
+      db.setMeta(cacheKey, cache);
+      return r.text;
+    })().finally(() => pending.delete(h));
+    pending.set(h, p);
+    return p;
+  };
+
+  const speak = (text) => new Promise((res) => {
+    if (!synth || !text) { res(); return; }
+    stopSpeech();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'id-ID';
+    const v = tutorVoice();
+    if (v) u.voice = v;
+    u.rate = 1.02;
+    u.onend = u.onerror = () => res();
+    synth.speak(u);
+  });
+
+  const setBtn = () => {
+    $('#tt-voice').setAttribute('aria-pressed', String(suara));
+    $('#tt-voice').textContent = suara ? '🔊 Suara' : '🔈 Suara';
+    $('#tt-auto').setAttribute('aria-pressed', String(auto));
+    $('#tt-auto').textContent = auto ? '⏸ Jeda' : '▶ Putar';
+    $('#tt-prev').disabled = i === 0;
+    $('#tt-next').textContent = i === slides.length - 1 ? '✓' : '▶';
+    $('#tt-next').setAttribute('aria-label', i === slides.length - 1 ? 'Selesai' : 'Slide berikutnya');
+  };
+
+  let token = 0;
+  const show = async () => {
+    const my = ++token;
+    stopSpeech();
+    const s = slides[i];
+    tutorPosSave(id, i);
+    $('#tt-count').textContent = `${i + 1}/${slides.length}`;
+    $('#tt-bar').style.width = `${((i + 1) / slides.length) * 100}%`;
+    $('#tt-slide').innerHTML = `
+      <div class="tt-sec">${t.icon} ${inlineHtml(s.title)}${s.parts > 1 ? ` <span class="muted">· ${s.part}/${s.parts}</span>` : ''}</div>
+      <div class="note tt-note"><div class="body">${renderBody(s.text, null, 'bebas')}</div></div>
+      <a class="tt-open" href="#/catatan/${esc(id)}" data-key="${esc(s.key)}">Buka di catatan ›</a>`;
+    $('#tt-slide').querySelector('.tt-open').onclick = () => { state.anchor = s.key; };
+    hydrateInlineImages($('#tt-slide'), n);
+    $('#tt-slide').scrollTop = 0;
+    window.scrollTo({ top: 0 });
+    setBtn();
+    const box = $('#tt-tutor');
+    if (noKey) { box.innerHTML = tutorNoKeyHtml(); return; }
+    box.innerHTML = '<div class="tt-bub"><span class="tt-av" aria-hidden="true">🧑‍🏫</span><div><span class="dots"><i></i><i></i><i></i></span></div></div>';
+    let raw;
+    try { raw = await ambil(s); }
+    catch (e) {
+      if (my !== token) return;
+      const msg = String(e?.message || e);
+      if (/API key/i.test(msg)) { noKey = true; auto = false; setBtn(); box.innerHTML = tutorNoKeyHtml(); return; }
+      box.innerHTML = '<p class="hint">Tutor gagal dihubungi. <button type="button" class="btn small ghost" id="tt-retry">Coba lagi</button></p>';
+      $('#tt-retry').onclick = show;
+      auto = false; setBtn();
+      return;
+    }
+    if (my !== token) return;
+    const { narasi, cek, jawab } = tutorPisah(raw);
+    box.innerHTML = `
+      <div class="tt-bub"><span class="tt-av" aria-hidden="true">🧑‍🏫</span><div class="tt-say">${narasi.split(/\n+/).map((p) => `<p>${inlineHtml(p)}</p>`).join('')}</div></div>
+      ${cek ? `<details class="tt-cek"><summary><b>Cek pemahaman:</b> ${inlineHtml(cek)}<span class="tt-lihat">Lihat jawaban</span></summary><p>${inlineHtml(jawab || 'Lihat lagi isi slide di atas.')}</p></details>` : ''}`;
+    if (i + 1 < slides.length) ambil(slides[i + 1]).catch(() => {});
+    if (suara || auto) {
+      await speak(narasi);
+      if (my !== token || !auto) return;
+      if (i < slides.length - 1) { await new Promise((r) => setTimeout(r, 700)); if (my === token && auto) { i++; show(); } }
+      else { auto = false; setBtn(); }
+    }
+  };
+
+  const go = (d) => {
+    if (d > 0 && i === slides.length - 1) { leave(); toast('Presentasi selesai 🎉'); location.hash = '#/catatan/' + id; return; }
+    const j = Math.max(0, Math.min(slides.length - 1, i + d));
+    if (j === i) return;
+    i = j;
+    show();
+  };
+  $('#tt-prev').onclick = () => go(-1);
+  $('#tt-next').onclick = () => go(1);
+  $('#tt-voice').onclick = () => {
+    if (!synth) { toast('Perangkat ini tidak mendukung suara'); return; }
+    suara = !suara;
+    try { localStorage.setItem(TUTOR_SUARA, suara ? '1' : '0'); } catch {}
+    setBtn();
+    if (!suara) stopSpeech();
+    else { const say = $('#tt-tutor .tt-say'); if (say) speak(say.textContent); }
+  };
+  $('#tt-auto').onclick = () => {
+    if (noKey) { toast('Putar otomatis butuh API key Tanya AI'); return; }
+    auto = !auto;
+    setBtn();
+    if (!auto) { stopSpeech(); return; }
+    if (!synth) toast('Suara tidak didukung; slide tetap lanjut sendiri', 3500);
+    show();
+  };
+  // Geser kiri/kanan dan tombol panah.
+  const tt = $('#tt');
+  let sx = null, sy = 0;
+  tt.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  tt.addEventListener('touchend', (e) => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && !e.target.closest('.table-wrap, table')) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  const key = (e) => {
+    if (!tt.isConnected) { document.removeEventListener('keydown', key); return; }
+    if (e.target.closest('input, textarea')) return;
+    if (e.key === 'ArrowRight') { if (i < slides.length - 1) go(1); }
+    else if (e.key === 'ArrowLeft') go(-1);
+  };
+  document.addEventListener('keydown', key);
+  synth?.getVoices?.();
+  show();
+}
+
+function tutorNoKeyHtml() {
+  return '<div class="tt-bub"><span class="tt-av" aria-hidden="true">🧑‍🏫</span><div><p>Aku bisa menjelaskan tiap slide kalau API key gratis Tanya AI (Gemini atau Groq) sudah diisi. Sementara itu, slide tetap bisa kamu baca dan geser.</p><p><a href="#/ai/tanya">Isi API key</a></p></div></div>';
 }
 
 // ---------- Alat: kalkulator klinis ----------
@@ -4297,6 +4524,7 @@ async function route() {
     case 'pengaturan': return renderSettings();
     case 'kuis': return renderKuis(arg === 'baru');
     case 'jaga': return renderJaga();
+    case 'tutor': return renderTutor(arg);
     case 'pengingat': return renderPengingat();
     case 'ai': return arg === 'jenis-stase' ? renderTaxonomy() : arg === 'tanya' ? (history.replaceState(null, '', '#/ai'), openTanya(), renderAi()) : renderAi();
     case 'cari':

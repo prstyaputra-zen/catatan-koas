@@ -1280,3 +1280,35 @@ body.tutup .inti-item:not(.buka) > span:last-child { color: transparent; text-sh
 
 .pengingat .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .pengingat input[type="time"] { font: inherit; font-size: 20px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+
+/* Mode Tutor (0.28.0) */
+.tt-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 6px; }
+.tt-progress { height: 3px; background: var(--line); }
+.tt-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s var(--ease); }
+.tutor { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; }
+.tt-slide { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 16px 12px; min-height: 22vh; animation: tt-in .25s var(--ease); }
+@keyframes tt-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .tt-slide { animation: none; } .tt-progress i { transition: none; } }
+.tt-sec { font-weight: 700; font-size: 18px; line-height: 1.35; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.tt-note { margin: 0; padding: 0; }
+.tt-note .body { font-size: 16px; }
+.tt-open { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.tt-tutor:empty { display: none; }
+.tt-bub { display: flex; gap: 10px; align-items: flex-start; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: var(--radius); padding: 12px 14px; }
+.tt-av { font-size: 26px; line-height: 1; flex: none; }
+.tt-bub p { margin: 0 0 8px; line-height: 1.6; }
+.tt-bub p:last-child { margin-bottom: 0; }
+.tt-cek { margin-top: 10px; background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px; }
+.tt-cek summary { cursor: pointer; line-height: 1.5; list-style: none; }
+.tt-cek summary::-webkit-details-marker { display: none; }
+.tt-lihat { display: block; margin-top: 6px; font-size: 13px; color: var(--accent); }
+.tt-cek[open] .tt-lihat { display: none; }
+.tt-cek p { margin: 8px 0 0; line-height: 1.55; }
+.tt-ctrl { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px; justify-content: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 94%, transparent); border-top: 1px solid var(--line); backdrop-filter: blur(8px); }
+.tt-ctrl .btn { min-width: 52px; min-height: 44px; }
+.tt-ctrl .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.tt-ctrl .btn:disabled { opacity: .4; }
+body[data-view="tutor"] { --appbar-h: env(safe-area-inset-top, 0px); }
+body[data-view="tutor"] .appbar { display: none; }
+body[data-view="tutor"] .topbar { top: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 2px); }
+body[data-view="tutor"] .tq-fab { bottom: calc(env(safe-area-inset-bottom) + 84px + var(--kb)); }
