@@ -1371,3 +1371,9 @@ body[data-view="tutor"] .tq-fab { display: none; }
 .tt-ctrl .tt-next { flex: 1; max-width: 220px; }
 .tt-ctrl .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .tt-ctrl .btn:disabled { opacity: .5; }
+.tt-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.tt-chat .tt-say { flex: none; margin: 0; max-width: 100%; padding: 9px 13px; border-radius: 16px; line-height: 1.5; opacity: 0; animation: say-in .35s var(--ease) forwards; }
+.tt-chat .tt-say:first-child { border-top-left-radius: 4px; }
+@keyframes say-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tt-chat .tt-say { animation: none; opacity: 1; } }
+.tt-ctrl .btn { white-space: nowrap; }
