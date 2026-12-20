@@ -97,6 +97,7 @@ function renderStart(body) {
         <label class="btn ghost"><input type="file" accept="image/*,application/pdf" id="ekg-file" hidden>Pilih gambar atau PDF</label>
       </div>
       <button type="button" class="linkbtn" id="ekg-sample">Coba dengan contoh EKG</button>
+      <a class="linkbtn" href="#/tebak-ekg">Latihan baca: Tebak EKG asli</a>
       <ul class="ekg-tips">
         <li>Foto tegak lurus dari atas, cahaya rata, tanpa bayangan HP.</li>
         <li>Masukkan seluruh 12 sadapan dan strip ritme (biasanya lead II di bawah).</li>
@@ -125,6 +126,14 @@ function loadSource(canvas) {
   E = { ...fresh(), ...keep, src: canvas, step: 2 };
   const m = Math.round(Math.min(canvas.width, canvas.height) * 0.03);
   E.quad = [[m, m], [canvas.width - m, m], [canvas.width - m, canvas.height - m], [m, canvas.height - m]];
+}
+
+// Dari Tebak EKG: gambar sudah lurus dan bersih, langsung ke langkah pelurusan dengan sudut di tepi gambar.
+export function openEkgCanvas(canvas) {
+  loadSource(canvas);
+  E.quad = [[0, 0], [canvas.width, 0], [canvas.width, canvas.height], [0, canvas.height]];
+  E.sample = true;
+  location.hash = '#/alat/ekg';
 }
 
 async function fileToCanvas(file) {

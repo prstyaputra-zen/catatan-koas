@@ -16,7 +16,7 @@ const IMMERSIVE = new Set(['ubah', 'baru', 'tempel', 'tutor', 'kuis', 'jaga']);
 const TAB_OF = {
   '': 'catatan', home: 'catatan', cari: 'catatan', catatan: 'catatan', cepat: 'catatan',
   alat: 'alat',
-  latihan: 'latihan', pengingat: 'latihan', kuis: 'latihan', jaga: 'latihan', tutor: 'latihan',
+  latihan: 'latihan', pengingat: 'latihan', kuis: 'latihan', jaga: 'latihan', tutor: 'latihan', 'tebak-ekg': 'latihan',
   ai: 'ai',
   pengaturan: 'pengaturan',
 };
