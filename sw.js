@@ -1,5 +1,5 @@
 // Service worker: menyimpan seluruh aplikasi di perangkat agar terbuka tanpa internet.
-const CACHE = 'catatan-koas-v57';
+const CACHE = 'catatan-koas-v58';
 const ASSETS = [
   './',
   'index.html',
@@ -33,6 +33,10 @@ const ASSETS = [
   'js/soapcalc.js',
   'js/anak.js',
   'js/anakcalc.js',
+  'js/imgtools.js',
+  'js/cxr.js',
+  'js/cxrcalc.js',
+  'js/tebakcxr.js',
   'js/kunci.js',
   'js/feed.js',
   'js/ai.js',

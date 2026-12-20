@@ -14,6 +14,7 @@ const TOOL_GROUPS = [
   ] },
   { title: 'Interpretasi', items: [
     { href: '#/alat/ekg', ic: 'heartpulse', ch: 'ecg', label: 'Pembaca EKG 12 sadapan', sub: 'Foto, luruskan, kaliper digital, baca sistematis, draf AI' },
+    { href: '#/alat/cxr', ic: 'lungs', ch: 'ecg', label: 'Pembaca foto toraks (CXR)', sub: 'RIPE + ABCDE, ukur CTR, red flag, draf AI' },
     { href: '#/alat/agd', ic: 'flask', label: 'Analisis gas darah', sub: 'Gangguan primer, kompensasi, anion gap, rasio delta, P/F' },
   ] },
   { title: 'Skor klinis', items: [

@@ -6,7 +6,7 @@ import * as tanya from './tanya.js';
 import { icon } from './icons.js';
 import { esc, releaseUrls, state, toast, view } from './core.js';
 import { tanyaKeys } from './tanyaui.js';
-import { openPdf, renderPdfPageToBlob, closePdf } from './docs.js';
+import { burnRedactions, canvasToBlob, fileToCanvas as loadImage, mountRedact, pdfToCanvas as loadPdf, thumbOf } from './imgtools.js';
 import * as k from './ekgcalc.js';
 
 const MAX_SRC = 3000; // sisi terpanjang foto sumber (px)
@@ -136,29 +136,8 @@ export function openEkgCanvas(canvas) {
   location.hash = '#/alat/ekg';
 }
 
-async function fileToCanvas(file) {
-  const img = await new Promise((resolve, reject) => {
-    const im = new Image();
-    const url = URL.createObjectURL(file);
-    im.onload = () => { URL.revokeObjectURL(url); resolve(im); };
-    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('format tidak didukung')); };
-    im.src = url;
-  });
-  const s = Math.min(1, MAX_SRC / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.naturalWidth * s);
-  c.height = Math.round(img.naturalHeight * s);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c;
-}
-
-async function pdfToCanvas(file) {
-  const pdf = await openPdf(file);
-  try {
-    const blob = await renderPdfPageToBlob(pdf, 1, 2600, 0.92);
-    return await fileToCanvas(new File([blob], 'ekg.jpg', { type: 'image/jpeg' }));
-  } finally { closePdf(pdf); }
-}
+const fileToCanvas = (f) => loadImage(f, MAX_SRC);
+const pdfToCanvas = (f) => loadPdf(f, MAX_SRC);
 
 // ---------- Langkah 2: luruskan & tutup identitas ----------
 function renderRapikan(body) {
@@ -266,37 +245,7 @@ function renderRedact(body) {
   const stage = body.querySelector('#r-stage');
   const c = E.warped;
   c.className = 'ekg-canvas';
-  stage.append(c);
-  stage.insertAdjacentHTML('beforeend', `<svg class="ekg-ov" viewBox="0 0 ${c.width} ${c.height}" preserveAspectRatio="none"></svg>`);
-  const svg = stage.querySelector('svg');
-  const draw = (tmp) => {
-    svg.innerHTML = [...E.redact, ...(tmp ? [tmp] : [])].map((r, i) => `<rect class="redact" data-i="${i}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`).join('');
-  };
-  draw();
-  let start = null;
-  const toImg = (e) => {
-    const b = svg.getBoundingClientRect();
-    return [(e.clientX - b.left) / b.width * c.width, (e.clientY - b.top) / b.height * c.height];
-  };
-  svg.addEventListener('pointerdown', (e) => {
-    if (e.target.classList.contains('redact') && e.target.dataset.i < E.redact.length) {
-      E.redact.splice(+e.target.dataset.i, 1); draw(); return;
-    }
-    start = toImg(e); svg.setPointerCapture(e.pointerId);
-  });
-  svg.addEventListener('pointermove', (e) => {
-    if (!start) return;
-    const p = toImg(e);
-    draw({ x: Math.min(start[0], p[0]), y: Math.min(start[1], p[1]), w: Math.abs(p[0] - start[0]), h: Math.abs(p[1] - start[1]) });
-  });
-  svg.addEventListener('pointerup', (e) => {
-    if (!start) return;
-    const p = toImg(e);
-    const r = { x: Math.min(start[0], p[0]), y: Math.min(start[1], p[1]), w: Math.abs(p[0] - start[0]), h: Math.abs(p[1] - start[1]) };
-    start = null;
-    if (r.w > c.width * 0.01 && r.h > c.height * 0.01) E.redact.push(r);
-    draw();
-  });
+  const draw = mountRedact(stage, c, E.redact);
   body.querySelector('#r-top').onclick = () => { E.redact.push({ x: 0, y: 0, w: c.width, h: c.height * 0.1 }); draw(); };
   body.querySelector('#r-back').onclick = () => { E.phase = 'quad'; renderEkg(); };
   body.querySelector('#r-go').onclick = () => { E.step = 3; renderEkg(); };
@@ -675,14 +624,8 @@ async function askAi() {
 
 // Gambar hasil: EKG lurus + kotak hitam identitas (dibakar ke piksel), opsional kotak temuan AI.
 function exportCanvas({ maxSide = 2400, withAi = false } = {}) {
-  const c = E.warped;
-  const s = Math.min(1, maxSide / Math.max(c.width, c.height));
-  const o = document.createElement('canvas');
-  o.width = Math.round(c.width * s); o.height = Math.round(c.height * s);
+  const { canvas: o } = burnRedactions(E.warped, E.redact, maxSide);
   const ctx = o.getContext('2d');
-  ctx.drawImage(c, 0, 0, o.width, o.height);
-  ctx.fillStyle = '#000';
-  E.redact.forEach((r) => ctx.fillRect(r.x * s, r.y * s, r.w * s, r.h * s));
   if (withAi && E.ai) {
     const lw = Math.max(2, o.width / 500);
     ctx.font = `700 ${Math.round(lw * 7)}px sans-serif`;
@@ -699,14 +642,7 @@ function exportCanvas({ maxSide = 2400, withAi = false } = {}) {
   return o;
 }
 
-const toBlob = (c, q = 0.88) => new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', q));
-async function thumbOf(c) {
-  const s = 360 / Math.max(c.width, c.height);
-  const t = document.createElement('canvas');
-  t.width = Math.round(c.width * s); t.height = Math.round(c.height * s);
-  t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
-  return toBlob(t, 0.7);
-}
+const toBlob = canvasToBlob;
 
 async function saveAsNote(kesimpulan) {
   const d = derived();
