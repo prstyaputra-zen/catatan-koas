@@ -3,7 +3,7 @@ import { db } from './db.js';
 import { normalize } from './search.js';
 import { icon } from './icons.js';
 import * as tanya from './tanya.js';
-import { $, TYPES, esc, releaseUrls, state, toast, view } from './core.js';
+import { $, esc, releaseUrls, state, toast, typeIcon, view } from './core.js';
 import { judulEYD, renderBody, sectionsOf, visibleBody } from './render.js';
 import { judulPendek, loadKuis } from './kuis.js';
 import { hitungBeruntun, tandaiLatihan } from './latihan.js';
@@ -52,11 +52,11 @@ async function renderJaga() {
   if (sesi && state.notes.has(sesi.noteId)) return jagaChat(sesi);
   const list = kandidatJaga();
   view().innerHTML = `
-    <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">🚑 Jaga IGD</span></div>
+    <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">Jaga IGD</span></div>
     <div class="jaga">
       <div class="jaga-intro">
         <p><b>Kamu koas jaga. Satu pasien datang.</b> Jawab pertanyaan dokter jaga langkah demi langkah: anamnesis, pemeriksaan, diagnosis, tatalaksana, lalu disposisi. Kasusnya dibuat dari catatanmu sendiri, dan di akhir kamu dapat skor plus bagian catatan yang perlu dibaca ulang.</p>
-        <button type="button" class="btn jaga-go" id="jg-acak" ${list.length ? '' : 'disabled'}>🎲 Pasien acak</button>
+        <button type="button" class="btn jaga-go" id="jg-acak" ${list.length ? '' : 'disabled'}>${icon('shuffle')} Pasien acak</button>
       </div>
       ${list.length ? `<h4 class="qpick-h">Atau pilih topik</h4><input type="search" id="jg-q" class="qpick-q" placeholder="Cari topik…" autocomplete="off"><div class="qpick-list" id="jg-list"></div>`
     : '<div class="empty small"><p>Belum ada catatan yang cukup lengkap (butuh bagian Diagnosis atau Tatalaksana). Tambah catatan materi dulu, misalnya lewat Tempel dari AI.</p></div>'}
@@ -65,7 +65,7 @@ async function renderJaga() {
   const show = () => {
     const t = normalize($('#jg-q').value || '');
     const rows = list.filter((n) => !t || normalize(`${n.title} ${n.stase} ${n.tags.join(' ')}`).includes(t)).slice(0, 40);
-    $('#jg-list').innerHTML = rows.map((n) => `<button type="button" class="qpick-row" data-id="${esc(n.id)}"><span>${(TYPES[n.type] || TYPES.bebas).icon}</span><span class="grow">${esc(judulEYD(n.title))}${n.stase ? ` <small class="muted">· ${esc(n.stase)}</small>` : ''}</span></button>`).join('') || '<p class="muted">Tidak ada yang cocok.</p>';
+    $('#jg-list').innerHTML = rows.map((n) => `<button type="button" class="qpick-row" data-id="${esc(n.id)}"><span class="qpick-ic">${typeIcon(n.type)}</span><span class="grow">${esc(judulEYD(n.title))}${n.stase ? ` <small class="muted">· ${esc(n.stase)}</small>` : ''}</span></button>`).join('') || '<p class="muted">Tidak ada yang cocok.</p>';
   };
   $('#jg-q').addEventListener('input', show);
   $('#jg-list').addEventListener('click', (e) => { const b = e.target.closest('.qpick-row'); if (b) mulaiJaga(b.dataset.id); });
@@ -79,17 +79,20 @@ function mulaiJaga(noteId) {
   jagaChat(sesi, true);
 }
 
+// Nilai dari dokter jaga (protokol AI memakai emoji) ditampilkan sebagai label teks + ikon.
+const JAGA_NILAI = { '✅': ['ok', 'check', 'Tepat'], '🟡': ['mid', 'alert', 'Sebagian tepat'], '❌': ['x', 'x', 'Keliru'] };
 function jagaMsgHtml(m) {
   if (m.role === 'user') return `<div class="jg-msg me"><div class="jg-bub">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
   const txt = m.content.replace(/^(SKOR|BACA|PESAN):.*$/gm, '').trim();
   const nilai = txt.match(/^Nilai:\s*(✅|🟡|❌)/);
-  return `<div class="jg-msg ai ${nilai ? 'n-' + { '✅': 'ok', '🟡': 'mid', '❌': 'x' }[nilai[1]] : ''}"><span class="jg-av" aria-hidden="true">🩺</span><div class="jg-bub body">${renderBody(txt.replace(/^Nilai:\s*/, ''), null, 'bebas')}</div></div>`;
+  const v = nilai && JAGA_NILAI[nilai[1]];
+  return `<div class="jg-msg ai ${v ? 'n-' + v[0] : ''}"><span class="jg-av" aria-hidden="true">${icon('stethoscope')}</span><div class="jg-bub body">${v ? `<p class="jg-nilai">${icon(v[1])} ${v[2]}</p>` : ''}${renderBody(txt.replace(/^Nilai:\s*(✅|🟡|❌)?\s*/, ''), null, 'bebas')}</div></div>`;
 }
 
 async function jagaChat(sesi, kirimAwal = false) {
   const n = state.notes.get(sesi.noteId);
   view().innerHTML = `
-    <div class="topbar"><button type="button" class="iconbtn" id="jg-back" aria-label="Keluar" title="Keluar">${icon('back')}</button><span class="grow crumb">🚑 ${esc(judulPendek(n.title))}</span><span class="jg-step" id="jg-step"></span></div>
+    <div class="topbar"><button type="button" class="iconbtn" id="jg-back" aria-label="Keluar" title="Keluar">${icon('back')}</button><span class="grow crumb">${esc(judulPendek(n.title))}</span><span class="jg-step" id="jg-step"></span></div>
     <div class="jaga jaga-chat"><div class="jg-log" id="jg-log" aria-live="polite"></div><div id="jg-end"></div></div>
     <form class="jg-input" id="jg-form" onsubmit="return false">
       <textarea id="jg-text" rows="2" placeholder="Jawabanmu… (boleh singkat, atau ketik 'lewati')" aria-label="Jawaban"></textarea>
@@ -108,7 +111,7 @@ async function jagaChat(sesi, kirimAwal = false) {
   const tanyaAi = async () => {
     const status = document.createElement('div');
     status.className = 'jg-msg ai typing';
-    status.innerHTML = '<span class="jg-av" aria-hidden="true">🩺</span><div class="jg-bub"><span class="dots"><i></i><i></i><i></i></span></div>';
+    status.innerHTML = `<span class="jg-av" aria-hidden="true">${icon('stethoscope')}</span><div class="jg-bub"><span class="dots"><i></i><i></i><i></i></span></div>`;
     log.appendChild(status);
     status.scrollIntoView({ block: 'end', behavior: 'smooth' });
     $('#jg-send').disabled = true;
@@ -144,10 +147,10 @@ async function jagaChat(sesi, kirimAwal = false) {
     const nilai = skor ? parseFloat(skor[1].replace(',', '.')) : null;
     const streak = hitungBeruntun();
     $('#jg-end').innerHTML = `<div class="kuis-panel kuis-akhir jg-akhir">
-      <div class="kuis-emoji">${nilai == null ? '🩺' : nilai >= 4 ? '🏆' : nilai >= 2.5 ? '💪' : '📖'}</div>
+      <div class="kuis-ikon">${icon(nilai == null ? 'stethoscope' : nilai >= 4 ? 'trophy' : nilai >= 2.5 ? 'trendup' : 'read')}</div>
       ${skor ? `<div class="kuis-skor-besar"><b>${esc(skor[1])}</b>/${esc(skor[2])}</div>` : ''}
       ${pesan ? `<p class="kuis-pesan">${esc(pesan)}</p>` : ''}
-      <p class="kuis-streak">🔥 ${streak} hari beruntun</p>
+      <p class="kuis-streak">${icon('flame')} ${streak} hari beruntun</p>
       ${baca.length ? `<div class="kuis-ulang"><h3>Baca ulang 1 menit</h3>${baca.map((t) => { const s = cari(t); return `<button type="button" class="kuis-ulang-item" data-sec="${esc(s?.key || '')}"><span>${esc(judulEYD(s ? s.title.replace(/\*\*/g, '') : t))}</span><small>${esc(judulPendek(n.title))} ›</small></button>`; }).join('')}</div>` : ''}
       <div class="kuis-aksi"><button type="button" class="kuis-btn ghost" id="jg-lagi">Pasien berikutnya</button><a class="kuis-btn" href="#/" id="jg-done">Selesai</a></div></div>`;
     $('#jg-end').querySelectorAll('[data-sec]').forEach((b) => (b.onclick = () => { state.anchor = b.dataset.sec || null; location.hash = '#/catatan/' + n.id; }));

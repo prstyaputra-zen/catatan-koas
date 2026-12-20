@@ -234,9 +234,9 @@ function tanyaCtxBar() {
   const sel = tanyaCtx.selOff ? '' : tanyaCtx.sel;
   bar.innerHTML = (tanyaCtx.screenOff
     ? '<button type="button" class="tq-chip off" data-ctx="screen">＋ Baca layar</button>'
-    : `<span class="tq-chip"><span class="tq-chip-t">📄 Layar: ${esc(tanyaScreenLabel(tanyaScreenRoot()))}</span><button type="button" data-ctx="screen" aria-label="Jangan baca layar">×</button></span>`)
-    + (sel ? `<span class="tq-chip"><span class="tq-chip-t">✂️ Dipilih: “${esc(sel.slice(0, 40))}${sel.length > 40 ? '…' : ''}”</span><button type="button" data-ctx="sel" aria-label="Abaikan teks dipilih">×</button></span>` : '')
-    + (nImg ? `<label class="tq-chip ${tanyaCtx.img ? '' : 'off'}"><input type="checkbox" data-ctx="img" ${tanyaCtx.img ? 'checked' : ''}> 🖼️ Sertakan ${nImg} gambar di layar</label>` : '')
+    : `<span class="tq-chip"><span class="tq-chip-t">${icon('filetext')} Layar: ${esc(tanyaScreenLabel(tanyaScreenRoot()))}</span><button type="button" data-ctx="screen" aria-label="Jangan baca layar">×</button></span>`)
+    + (sel ? `<span class="tq-chip"><span class="tq-chip-t">${icon('scissors')} Dipilih: “${esc(sel.slice(0, 40))}${sel.length > 40 ? '…' : ''}”</span><button type="button" data-ctx="sel" aria-label="Abaikan teks dipilih">×</button></span>` : '')
+    + (nImg ? `<label class="tq-chip ${tanyaCtx.img ? '' : 'off'}"><input type="checkbox" data-ctx="img" ${tanyaCtx.img ? 'checked' : ''}> ${icon('image')} Sertakan ${nImg} gambar di layar</label>` : '')
     + (tanyaCtx.img ? '<small class="tq-ctx-hint">Gambar hanya terbaca oleh Gemini. Pastikan tidak ada identitas pasien di gambar.</small>' : '');
 }
 
@@ -317,12 +317,12 @@ async function renderTanya() {
     return saved + input;
   };
   root.innerHTML = `
-    <div class="tq-top"><span class="grow title">💬 Tanya AI</span>${chat.length ? '<button type="button" class="btn small ghost" id="tq-new">Percakapan baru</button>' : ''}<button type="button" class="iconbtn" id="tq-close" aria-label="Tutup Tanya AI" title="Tutup">${icon('x')}</button></div>
+    <div class="tq-top"><span class="grow title">Tanya AI</span>${chat.length ? '<button type="button" class="btn small ghost" id="tq-new">Percakapan baru</button>' : ''}<button type="button" class="iconbtn" id="tq-close" aria-label="Tutup Tanya AI" title="Tutup">${icon('x')}</button></div>
     <div class="tq-scroll tanya">
       <details class="tq-keys" ${hasKey && !tanyaKeysOpen ? '' : 'open'}><summary>API key (gratis) ${hasKey ? '✓' : ''}</summary>
         <p>Isi Gemini, Groq, atau keduanya; masing-masing hingga ${tanya.KEY_SLOTS} key. Kuota gratis dihitung per proyek Google / akun Groq dan per model, jadi key tambahan hanya menambah kuota bila dibuat di proyek atau akun lain. Bila satu model kena batas, key berikutnya dicoba, lalu model berikutnya: ${tanya.CHAIN.map((c) => esc(c.label)).join(' › ')}.</p>
         ${keyRows('gemini')}${keyRows('groq')}
-        <p class="hint">🔒 Key disimpan di perangkat, ikut sinkron Google Drive terenkripsi dengan kata sandi sinkronmu, tidak masuk file backup, dan hanya dikirim ke Google (Gemini) atau Groq. Di tier gratis, Google boleh memakai isi pertanyaan untuk melatih modelnya: <b>jangan masukkan data pasien</b>.</p>
+        <p class="hint">Key disimpan di perangkat, ikut sinkron Google Drive terenkripsi dengan kata sandi sinkronmu, tidak masuk file backup, dan hanya dikirim ke Google (Gemini) atau Groq. Di tier gratis, Google boleh memakai isi pertanyaan untuk melatih modelnya: <b>jangan masukkan data pasien</b>.</p>
       </details>
       <div id="tq-chat" class="tq-chat">${chat.length ? chat.map(tanyaMsgHtml).join('') : `<p class="hint">Contoh: "Apa beda luka bakar derajat 1, 2, dan 3?" atau, sambil membuka catatan, "jelaskan bagian ini". Jawaban memakai teks di layar, teks yang kamu blok, dan catatanmu yang paling relevan, lalu pengetahuan umum model bila perlu (ditandai).</p>`}</div>
     </div>
@@ -422,7 +422,7 @@ async function renderTanya() {
     blocks.push(`PERTANYAAN:\n${question}`);
     const msgs = history.filter((m) => !m.error).slice(-6).map((m) => ({ role: m.role, content: m.content }));
     msgs.push({ role: 'user', content: blocks.join('\n\n') });
-    const ctxLabel = [scr?.text ? '📄 ' + scr.label : '', selText ? '✂️ teks dipilih' : '', images.length ? `🖼️ ${images.length} gambar` : ''].filter(Boolean).join(' · ');
+    const ctxLabel = [scr?.text ? 'Layar: ' + scr.label : '', selText ? 'teks dipilih' : '', images.length ? `${images.length} gambar` : ''].filter(Boolean).join(' · ');
     const userMsg = { role: 'user', content: question, ...(ctxLabel ? { ctx: ctxLabel } : {}), at: Date.now() };
     // Pertanyaan disimpan sebelum menunggu, agar tetap tampil bila panel ditutup lalu dibuka lagi.
     await db.setMeta('tanyaChat', [...history, userMsg].slice(-40));
@@ -448,7 +448,7 @@ async function renderTanya() {
     }
     const latest = (await db.getMeta('tanyaChat')) || [];
     await db.setMeta('tanyaChat', [...latest, reply].slice(-40));
-    if (!tanyaOpen()) { toast('Jawaban Tanya AI sudah masuk 💬'); return; }
+    if (!tanyaOpen()) { toast('Jawaban Tanya AI sudah masuk'); return; }
     if (!box.isConnected) { await renderTanya(); return; }
     box.insertAdjacentHTML('beforeend', tanyaMsgHtml(reply));
     box.lastElementChild.scrollIntoView({ block: 'start', behavior: 'smooth' });

@@ -60,18 +60,18 @@ const TUTOR_MAX = 650;
 const TUTOR_POS = 'ck-tutor-pos';
 const TUTOR_SUARA = 'ck-tutor-suara';
 const TUTOR_TEMA = [
-  [/definisi|pengertian|inti|ringkasan/i, '📖', 'teal'],
-  [/anatomi|fisiologi/i, '🫀', 'rose'],
-  [/patofisiologi|mekanisme|patogenesis/i, '⚙️', 'violet'],
-  [/etiologi|faktor risiko|penyebab/i, '🧬', 'violet'],
-  [/diagnosis|manifestasi|anamnesis|pemeriksaan|temuan|kriteria|skor/i, '🔍', 'blue'],
-  [/tatalaksana|terapi|obat|dosis|penatalaksanaan/i, '💊', 'green'],
-  [/red flag|tanda bahaya|komplikasi|igd|rujuk|rawat/i, '🚨', 'red'],
-  [/kenapa|mengapa/i, '❓', 'amber'],
-  [/edukasi|kie/i, '🗣️', 'teal'],
-  [/analogi|mnemonik|poin|penguji|ujian/i, '🧠', 'amber'],
+  [/definisi|pengertian|inti|ringkasan/i, 'read', 'teal'],
+  [/anatomi|fisiologi/i, 'heartpulse', 'rose'],
+  [/patofisiologi|mekanisme|patogenesis/i, 'activity', 'violet'],
+  [/etiologi|faktor risiko|penyebab/i, 'dna', 'violet'],
+  [/diagnosis|manifestasi|anamnesis|pemeriksaan|temuan|kriteria|skor/i, 'search', 'blue'],
+  [/tatalaksana|terapi|obat|dosis|penatalaksanaan/i, 'pill', 'green'],
+  [/red flag|tanda bahaya|komplikasi|igd|rujuk|rawat/i, 'siren', 'red'],
+  [/kenapa|mengapa/i, 'quiz', 'amber'],
+  [/edukasi|kie/i, 'chat', 'teal'],
+  [/analogi|mnemonik|poin|penguji|ujian/i, 'bulb', 'amber'],
 ];
-const tutorTema = (title) => (TUTOR_TEMA.find(([re]) => re.test(title)) || [null, '📌', 'teal']).slice(1);
+const tutorTema = (title) => (TUTOR_TEMA.find(([re]) => re.test(title)) || [null, 'pin', 'teal']).slice(1);
 
 // Karakter tutor buatan sendiri (SVG). Ekspresi diatur lewat data-mood: idle, talk, think, happy, oops.
 const TUTOR_SVG = `<svg viewBox="0 0 120 120" class="tc-svg" aria-hidden="true">
@@ -95,7 +95,7 @@ const TUTOR_SVG = `<svg viewBox="0 0 120 120" class="tc-svg" aria-hidden="true">
   <path class="tc-m tc-m-oops" d="M53 73q7-5 14 0" fill="none" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
   <path class="tc-m tc-m-think" d="M54 71h12" stroke="#7c2d12" stroke-width="2.5" stroke-linecap="round"/>
 </svg>`;
-const tutorFace = (mood = 'idle') => `<div class="tc" data-mood="${mood}">${TUTOR_SVG}<span class="tc-think" aria-hidden="true">💭</span></div>`;
+const tutorFace = (mood = 'idle') => `<div class="tc" data-mood="${mood}">${TUTOR_SVG}<span class="tc-think" aria-hidden="true">${icon('chat')}</span></div>`;
 
 function tutorSlides(n) {
   const slides = [];
@@ -256,9 +256,9 @@ async function renderTutor(id) {
       <div id="tt-qa"></div>
     </div>
     <nav class="tt-ctrl" aria-label="Kendali presentasi">
-      <button type="button" class="btn ghost" id="tt-prev" aria-label="Slide sebelumnya">◀</button>
-      <button type="button" class="btn ghost" id="tt-voice" aria-pressed="false" title="Bacakan penjelasan tutor">🔈</button>
-      <button type="button" class="btn ghost" id="tt-auto" aria-pressed="false" title="Putar otomatis: dibacakan, poin terbuka sendiri, berhenti di kuis">▶ Putar</button>
+      <button type="button" class="btn ghost" id="tt-prev" aria-label="Slide sebelumnya">${icon('back')}</button>
+      <button type="button" class="btn ghost" id="tt-voice" aria-pressed="false" aria-label="Bacakan penjelasan tutor" title="Bacakan penjelasan tutor">${icon('volumex')}</button>
+      <button type="button" class="btn ghost" id="tt-auto" aria-pressed="false" title="Putar otomatis: dibacakan, poin terbuka sendiri, berhenti di kuis">${icon('play')} Putar</button>
       <button type="button" class="btn tt-next" id="tt-next">Lanjut</button>
     </nav>`;
   const dots = $('#tt-dots');
@@ -342,15 +342,15 @@ async function renderTutor(id) {
   const lengkap = () => buka >= poin.length;
   const setBtn = () => {
     $('#tt-voice').setAttribute('aria-pressed', String(suara));
-    $('#tt-voice').textContent = suara ? '🔊' : '🔈';
+    $('#tt-voice').innerHTML = icon(suara ? 'volume' : 'volumex');
     $('#tt-auto').setAttribute('aria-pressed', String(auto));
-    $('#tt-auto').textContent = auto ? '⏸ Jeda' : '▶ Putar';
+    $('#tt-auto').innerHTML = auto ? `${icon('pause')} Jeda` : `${icon('play')} Putar`;
     $('#tt-prev').disabled = i === 0;
     const nx = $('#tt-next');
     if (!lengkap()) { nx.textContent = `Buka poin (${buka}/${poin.length})`; nx.disabled = false; }
-    else if (adaKuis && !kuisBeres) { nx.textContent = 'Jawab kuis ⤴'; nx.disabled = true; }
-    else { nx.textContent = i === slides.length - 1 ? 'Selesai 🎉' : 'Lanjut ▶'; nx.disabled = false; }
-    $('#tt-score').textContent = dijawab ? `⭐ ${skor}/${dijawab}` : '';
+    else if (adaKuis && !kuisBeres) { nx.textContent = 'Jawab kuis dulu'; nx.disabled = true; }
+    else { nx.textContent = i === slides.length - 1 ? 'Selesai' : 'Lanjut'; nx.disabled = false; }
+    $('#tt-score').innerHTML = dijawab ? `${icon('star')} ${skor}/${dijawab}` : '';
     dots.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('now', k === i); b.classList.toggle('done', k < i); });
   };
   const bukaPoin = () => {
@@ -364,7 +364,7 @@ async function renderTutor(id) {
 
   const kuisHtml = ({ soal, opsi }) => `
     <div class="tq-card">
-      <div class="tq-head">🎯 Kuis cepat</div>
+      <div class="tq-head">${icon('target')} Kuis cepat</div>
       <p class="tq-soal">${inlineHtml(soal)}</p>
       <div class="tq-opsi">${opsi.map((o) => `<button type="button" class="tq-op" data-k="${o.k}"><b>${o.k}</b><span>${inlineHtml(o.t)}</span></button>`).join('')}</div>
       <p class="tq-fb hidden" id="tq-fb"></p>
@@ -374,13 +374,13 @@ async function renderTutor(id) {
     const my = ++token;
     stopSpeech();
     const s = slides[i];
-    const [emo, warna] = tutorTema(s.title);
+    const [ikon, warna] = tutorTema(s.title);
     tutorPosSave(id, i);
     $('#tt-slide').className = 'tt-slide tm-' + warna;
     $('#tt-slide').innerHTML = `
-      <div class="tt-band"><span class="tt-emo" aria-hidden="true">${emo}</span><div class="grow"><div class="tt-kicker">Slide ${i + 1} dari ${slides.length}${s.parts > 1 ? ` · bagian ${s.part}/${s.parts}` : ''}</div><h2>${inlineHtml(s.title)}</h2></div></div>
+      <div class="tt-band"><span class="tt-emo" aria-hidden="true">${icon(ikon)}</span><div class="grow"><div class="tt-kicker">Slide ${i + 1} dari ${slides.length}${s.parts > 1 ? ` · bagian ${s.part}/${s.parts}` : ''}</div><h2>${inlineHtml(s.title)}</h2></div></div>
       <div class="note tt-note"><div class="body">${renderBody(s.text, null, 'bebas')}</div></div>
-      <div class="tt-tap" id="tt-tap">👆 Ketuk kartu untuk membuka poin berikutnya</div>
+      <div class="tt-tap" id="tt-tap">Ketuk kartu untuk membuka poin berikutnya</div>
       <a class="tt-open" href="#/catatan/${esc(id)}">Buka di catatan ›</a>`;
     $('#tt-slide').querySelector('.tt-open').onclick = () => { state.anchor = s.key; };
     hydrateInlineImages($('#tt-slide'), n);
@@ -424,7 +424,7 @@ async function renderTutor(id) {
         if (!ok) b.classList.add('salah');
         const fb = $('#tq-fb');
         fb.classList.remove('hidden');
-        fb.innerHTML = `${ok ? '✅ Tepat!' : `❌ Belum tepat, jawabannya ${d.benar}.`} ${inlineHtml(tutorRapi(d.alasan || ''))}`;
+        fb.innerHTML = `${ok ? `<b class="ok">${icon('check')} Tepat!</b>` : `<b class="x">${icon('x')} Belum tepat,</b> jawabannya ${d.benar}.`} ${inlineHtml(tutorRapi(d.alasan || ''))}`;
         mood(ok ? 'happy' : 'oops');
         if (ok) q.querySelector('.tq-card').classList.add('pop');
         setBtn();
@@ -450,8 +450,8 @@ async function renderTutor(id) {
     view().querySelector('.tutor').innerHTML = `
       <section class="tt-end">${tutorFace(persen === null || persen >= 60 ? 'happy' : 'oops')}
         <h2>Presentasi selesai!</h2>
-        ${persen !== null ? `<p class="tt-big">⭐ ${skor}/${dijawab}</p><p>${persen >= 80 ? 'Mantap, kamu sudah menguasai catatan ini.' : persen >= 60 ? 'Bagus! Ulangi slide yang salah sekali lagi.' : 'Tidak apa-apa, ulangi pelan-pelan ya. Itu gunanya latihan.'}</p>` : ''}
-        <div class="row wrap center"><button type="button" class="btn ghost" id="tt-ulang">↺ Ulangi dari awal</button><a class="btn" href="#/catatan/${esc(id)}">Kembali ke catatan</a></div>
+        ${persen !== null ? `<p class="tt-big">${icon('star')} ${skor}/${dijawab}</p><p>${persen >= 80 ? 'Mantap, kamu sudah menguasai catatan ini.' : persen >= 60 ? 'Bagus! Ulangi slide yang salah sekali lagi.' : 'Tidak apa-apa, ulangi pelan-pelan ya. Itu gunanya latihan.'}</p>` : ''}
+        <div class="row wrap center"><button type="button" class="btn ghost" id="tt-ulang">${icon('refresh')} Ulangi dari awal</button><a class="btn" href="#/catatan/${esc(id)}">Kembali ke catatan</a></div>
       </section>`;
     view().querySelector('.tt-ctrl').remove();
     $('#tt-ulang').onclick = () => { tutorPosSave(id, 0); renderTutor(id); };

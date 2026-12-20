@@ -141,7 +141,7 @@ async function renderPengingat() {
       </section>
       <section>
         <h3>Notifikasi dari aplikasi</h3>
-        ${pengingatDukung() ? '' : `<p class="hint">⚠️ ${ios ? 'Di iPhone, aplikasi web tidak bisa mengirim notifikasi terjadwal tanpa server.' : 'Browser ini tidak mendukung notifikasi terjadwal.'} Pakai pengingat kalender di bawah; cara itu paling andal.</p>`}
+        ${pengingatDukung() ? '' : `<p class="hint warn-line">${icon('alert')} <span>${ios ? 'Di iPhone, aplikasi web tidak bisa mengirim notifikasi terjadwal tanpa server.' : 'Browser ini tidak mendukung notifikasi terjadwal.'} Pakai pengingat kalender di bawah; cara itu paling andal.</span></p>`}
         <p>Status: <b id="pg-status">${cfg.on ? (cfg.periodic ? 'Aktif' : 'Aktif, tapi browser belum mengizinkan jadwal latar belakang') : 'Mati'}</b>${izin === 'denied' ? ' · izin notifikasi diblokir' : ''}</p>
         <div class="row-btns">
           <button type="button" class="btn" id="pg-on" ${pengingatDukung() ? '' : 'disabled'}>${cfg.on ? 'Simpan jam' : 'Aktifkan notifikasi'}</button>
@@ -153,7 +153,7 @@ async function renderPengingat() {
       <section>
         <h3>Pengingat kalender (paling andal)</h3>
         <p>Unduh acara berulang setiap hari dengan alarm, lalu buka filenya untuk menambahkannya ke Google Calendar atau Kalender iPhone. Tautannya langsung membuka Jaga IGD.</p>
-        <button type="button" class="btn ghost" id="pg-ics">📅 Tambah ke kalender</button>
+        <button type="button" class="btn ghost" id="pg-ics">${icon('calendar')} Tambah ke kalender</button>
       </section>
     </div>`;
   const jam = () => $('#pg-jam').value || '19:00';

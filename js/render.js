@@ -263,7 +263,7 @@ function renderBody(body, terms, type, folds = null) {
       const img = raw.match(IMG_LINE);
       if (img) {
         endLists();
-        html += `<figure class="inline-img" data-mid="${esc(img[2])}"><span class="img-ph">🖼️</span>${img[1].trim() ? `<figcaption>${inlineHtml(img[1], terms)}</figcaption>` : ''}</figure>`;
+        html += `<figure class="inline-img" data-mid="${esc(img[2])}"><span class="img-ph">${icon('image')}</span>${img[1].trim() ? `<figcaption>${inlineHtml(img[1], terms)}</figcaption>` : ''}</figure>`;
         continue;
       }
       const listItem = raw.match(/^([ \t]*)[-*•]\s+(.*)$/);

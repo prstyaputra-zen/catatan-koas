@@ -1,5 +1,6 @@
 // Dokumen di catatan: kartu, penampil PDF/Word/PowerPoint, versi, jadikan catatan.
 import { db } from './db.js';
+import { icon } from './icons.js';
 import { normalize, tokenize } from './search.js';
 import { DOC_ACCEPT, DOC_LABEL, closePdf, docTypeOf, extractDocImages, extractDocument, openPdf, pageMatchRects, renderPdfPageToBlob } from './docs.js';
 import { esc, fmtDate, fmtSize, indexNote, objUrl, pagesWithTerms, state, toast, touch, uid } from './core.js';
@@ -63,9 +64,9 @@ function termsForQuery(q) {
 
 // Penjelasan mengapa dokumen tidak bisa dicari.
 function noTextReason(m) {
-  if (m.docType === 'other') return '🔍 Format ini (misalnya .doc, .ppt, .xls lama, atau Pages) tidak bisa dibaca aplikasi, jadi isinya tidak bisa dicari. Simpan ulang sebagai .docx, .pptx, .xlsx, atau PDF, lalu pakai “Simpan versi baru”.';
-  if (m.docType === 'pdf') return '🔍 PDF ini tidak memiliki teks yang bisa dibaca, biasanya karena hasil scan atau foto halaman, jadi isinya belum bisa dicari.';
-  return '🔍 Teks dokumen ini tidak terbaca, jadi isinya belum bisa dicari.';
+  if (m.docType === 'other') return 'Format ini (misalnya .doc, .ppt, .xls lama, atau Pages) tidak bisa dibaca aplikasi, jadi isinya tidak bisa dicari. Simpan ulang sebagai .docx, .pptx, .xlsx, atau PDF, lalu pakai “Simpan versi baru”.';
+  if (m.docType === 'pdf') return 'PDF ini tidak memiliki teks yang bisa dibaca, biasanya karena hasil scan atau foto halaman, jadi isinya belum bisa dicari.';
+  return 'Teks dokumen ini tidak terbaca, jadi isinya belum bisa dicari.';
 }
 
 // Membaca ulang teks dokumen (mis. file lama atau pembacaan sebelumnya gagal) lalu menyimpannya.
@@ -102,7 +103,7 @@ async function openDocViewer(note, mediaId, startPage = 0, terms = null) {
   if (note?.id) ov.dataset.note = note.id; // dan untuk mengenali catatan yang sedang dibuka
   ov.innerHTML = `
     <div class="dv-bar">
-      <button class="iconbtn" data-act="close" aria-label="Tutup">✕</button>
+      <button class="iconbtn" data-act="close" aria-label="Tutup">${icon('x')}</button>
       <div class="dv-title"><b>${esc(m.name)}</b><small>${DOC_LABEL[m.docType] || 'Dokumen'}${m.pageCount ? ` · ${m.pageCount} ${pageUnit(m)}` : ''} · ${fmtSize(m.size)}${isCurrent ? '' : ` · versi lama, ${fmtDate(m.created)}`}</small></div>
       ${m.docType === 'pdf' ? '<button class="iconbtn" data-act="zoomout" aria-label="Perkecil">−</button><button class="iconbtn" data-act="zoomin" aria-label="Perbesar">＋</button>' : ''}
     </div>
@@ -110,8 +111,8 @@ async function openDocViewer(note, mediaId, startPage = 0, terms = null) {
       <button class="btn small" data-act="open">${m.docType === 'docx' ? 'Edit di Word / Pages' : 'Buka di…'}</button>
       ${isCurrent ? '<label class="btn small ghost">Simpan versi baru<input type="file" hidden data-act="newver"></label>' : ''}
       ${hasText ? '<button class="btn small ghost" data-act="tonote">Jadikan catatan</button>' : ''}
-      ${m.docType === 'pdf' ? '<button class="btn small ghost" data-act="grab">✂️ Ambil gambar</button>' : ''}
-      ${['docx', 'pptx', 'xlsx'].includes(m.docType) ? '<button class="btn small ghost" data-act="docimgs">🖼️ Gambar di dokumen</button>' : ''}
+      ${m.docType === 'pdf' ? `<button class="btn small ghost" data-act="grab">${icon('scissors')} Ambil gambar</button>` : ''}
+      ${['docx', 'pptx', 'xlsx'].includes(m.docType) ? `<button class="btn small ghost" data-act="docimgs">${icon('image')} Gambar di dokumen</button>` : ''}
     </div>
     ${hasText ? '' : `<div class="dv-notext">${noTextReason(m)}${m.docType !== 'other' ? ' <button class="btn small ghost" data-act="reread">Baca ulang teks</button>' : ''}</div>`}
     ${hasText ? `<div class="dv-find">
@@ -121,7 +122,7 @@ async function openDocViewer(note, mediaId, startPage = 0, terms = null) {
       <button class="iconbtn" data-act="next" aria-label="Hasil berikutnya">⌄</button>
     </div>` : ''}
     <div class="dv-body"></div>
-    ${older.length ? `<div class="dv-versions"><h4 class="section">Versi Sebelumnya</h4>${older.map((v) => `<div class="dv-ver"><span>${fmtDate(v.created)} · ${fmtSize(v.size)}</span><button class="btn small ghost" data-ver="${v.id}">Buka</button></div>`).join('')}</div>` : ''}`;
+    ${older.length ? `<div class="dv-versions"><h4 class="section">Versi sebelumnya</h4>${older.map((v) => `<div class="dv-ver"><span>${fmtDate(v.created)} · ${fmtSize(v.size)}</span><button class="btn small ghost" data-ver="${v.id}">Buka</button></div>`).join('')}</div>` : ''}`;
   document.body.appendChild(ov);
   document.body.classList.add('noscroll');
   const body = ov.querySelector('.dv-body');
@@ -417,7 +418,7 @@ function openLightbox(url, caption, note = null, mid = null) {
   lb.className = 'lightbox';
   const annot = mid ? state.mediaMeta.get(mid)?.annot : null;
   lb.innerHTML = `<span class="annot-wrap"><img src="${url}" alt="">${annotSvg(annot)}</span>${caption ? `<p>${esc(caption)}</p>` : ''}
-    ${mid ? '<button type="button" class="btn small" data-act="annot">✏️ Coret & catatan</button>' : ''}<button class="iconbtn" aria-label="Tutup">✕</button>`;
+    ${mid ? `<button type="button" class="btn small" data-act="annot">${icon('edit')} Coret & catatan</button>` : ''}<button class="iconbtn" aria-label="Tutup">${icon('x')}</button>`;
   fitImage(lb.querySelector('img'), '80vh');
   lb.onclick = async (e) => {
     lb.remove();

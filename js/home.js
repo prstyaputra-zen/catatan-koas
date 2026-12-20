@@ -1,7 +1,7 @@
 // Beranda dan hasil pencarian.
 import { db } from './db.js';
 import { icon } from './icons.js';
-import { $, KIND_ICON, STASE, TYPES, currentMedia, docHit, esc, fmtDate, hasTerm, objUrl, releaseUrls, state, view, visibleTypes } from './core.js';
+import { $, KIND_ICON, STASE, TYPES, currentMedia, docHit, esc, fmtDate, hasTerm, objUrl, releaseUrls, state, typeIcon, view, visibleTypes } from './core.js';
 import { highlight, judulEYD, sectionsOf, snippet, visibleBody } from './render.js';
 import { harianBannerHtml } from './latihan.js';
 import { quickBannerHtml } from './quick.js';
@@ -17,12 +17,12 @@ function renderHome() {
       <div class="searchbox">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
         <input id="q" type="search" placeholder="Cari: dm, nyeri dada, metformin…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(state.query)}">
-        <button id="clearq" class="iconbtn ${state.query ? '' : 'hidden'}" aria-label="Hapus pencarian">✕</button>
+        <button id="clearq" class="iconbtn ${state.query ? '' : 'hidden'}" aria-label="Hapus pencarian">${icon('x')}</button>
       </div>
       <div class="filters">
-        ${hasFreshNotes() ? `<button class="chip fresh-chip ${state.filterFresh ? 'on' : ''}" data-fresh>✨ Auto updates${state.feedUnread.size ? ` <b class="dot-count">${state.feedUnread.size}</b>` : ''}</button>` : ''}
+        ${hasFreshNotes() ? `<button class="chip fresh-chip ${state.filterFresh ? 'on' : ''}" data-fresh>${icon('sparkles')} Auto updates${state.feedUnread.size ? ` <b class="dot-count">${state.feedUnread.size}</b>` : ''}</button>` : ''}
         <button class="chip ${state.filterType === '' ? 'on' : ''}" data-type="">Semua</button>
-        ${visibleTypes(state.filterType).map(([k, t]) => `<button class="chip ${state.filterType === k ? 'on' : ''}" data-type="${k}">${t.icon} ${esc(t.label)}</button>`).join('')}
+        ${visibleTypes(state.filterType).map(([k, t]) => `<button class="chip ${state.filterType === k ? 'on' : ''}" data-type="${k}">${typeIcon(k)} ${esc(t.label)}</button>`).join('')}
         <select id="stasefilter" class="chip ${state.filterStase ? 'on' : ''}" aria-label="Filter stase">
           <option value="">Semua stase</option>
           ${allStase().map((s) => `<option ${s === state.filterStase ? 'selected' : ''}>${esc(s)}</option>`).join('')}
@@ -87,7 +87,7 @@ function renderResults() {
   if (!state.query.trim() && ![...state.notes.values()].some((n) => !n.quick)) {
     box.innerHTML = quickBannerHtml() + `
       <div class="empty">
-        <div class="big">🩺</div>
+        <div class="big">${icon('stethoscope')}</div>
         <h2>Belum Ada Catatan</h2>
         <p>Tekan <b>＋</b> untuk menulis catatan kasus, topik, obat, atau prosedur. Foto, video, dan rekaman suara bisa dilampirkan. Semua tersimpan di perangkat ini dan bisa dicari tanpa internet.</p>
         <button class="btn ghost" id="demo">Coba dengan contoh catatan</button>
@@ -133,15 +133,15 @@ function cardHtml(n, terms) {
   return `
     <a class="card ${state.feedUnread.has(n.id) ? 'unread' : ''}" href="#/${n.quick ? 'cepat' : 'catatan'}/${n.id}">
       <div class="card-main">
-        <div class="card-top">${n.quick ? '<span class="badge t-cepat">⚡ Catatan cepat</span>' : `<span class="badge t-${n.type}">${t.icon} ${t.label}</span>`}${n.stase ? `<span class="badge">${esc(n.stase)}</span>` : ''}${n.pinned ? '<span class="pin">📌</span>' : ''}</div>
+        <div class="card-top">${n.quick ? `<span class="badge t-cepat">${icon('zap')} Catatan cepat</span>` : `<span class="badge t-${n.type}">${typeIcon(n.type)} ${esc(t.label)}</span>`}${n.stase ? `<span class="badge">${esc(n.stase)}</span>` : ''}${n.pinned ? `<span class="pin" aria-label="Disematkan">${icon('pin')}</span>` : ''}</div>
         <h3>${highlight(n.title ? judulEYD(n.title) : '(tanpa judul)', terms)}</h3>
         ${secHitsHtml(n, terms) || `<p class="snip">${snippet(visibleBody(n.body, n.type), terms)}</p>`}
         ${matchedMedia ? `<p class="snip media-hit">${KIND_ICON[matchedMedia.kind]} ${highlight(matchedMedia.caption || matchedMedia.name, terms)}</p>` : ''}
-        ${dh ? `<p class="snip media-hit doc-hit"><b>📄 ${esc(dh.m.name)}${dh.m.pageCount ? ` · hal. ${dh.page + 1}` : ''}</b> ${snippet(dh.m.docPages[dh.page], terms, 120)}</p>` : ''}
+        ${dh ? `<p class="snip media-hit doc-hit"><b>${KIND_ICON.doc} ${esc(dh.m.name)}${dh.m.pageCount ? ` · hal. ${dh.page + 1}` : ''}</b> ${snippet(dh.m.docPages[dh.page], terms, 120)}</p>` : ''}
         <div class="card-foot">
           ${n.tags.slice(0, 4).map((x) => `<span class="tag">#${highlight(x, terms)}</span>`).join('')}
           <span class="spacer"></span>
-          ${counts.image ? `<span>🖼️ ${counts.image}</span>` : ''}${counts.video ? `<span>🎬 ${counts.video}</span>` : ''}${counts.audio ? `<span>🎙️ ${counts.audio}</span>` : ''}${counts.doc ? `<span>📄 ${counts.doc}</span>` : ''}
+          ${['image', 'video', 'audio', 'doc'].filter((k) => counts[k]).map((k) => `<span class="cnt">${KIND_ICON[k]} ${counts[k]}</span>`).join('')}
           <span>${fmtDate(n.updated)}</span>
         </div>
       </div>

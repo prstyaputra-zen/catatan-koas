@@ -3,7 +3,7 @@ import { db } from './db.js';
 import { convertTabRuns, fromCsv, fromDelimited, looksTabular, readXlsx, tableAt, tablesFromHtml, toMarkdown } from './table.js';
 import { icon } from './icons.js';
 import { DOC_ACCEPT, DOC_LABEL, docTypeOf, extractDocument } from './docs.js';
-import { $, KIND_ICON, TYPES, esc, fmtDate, fmtSize, indexNote, inlineImageIds, objUrl, releaseUrls, state, toast, touch, uid, view, visibleTypes } from './core.js';
+import { $, KIND_ICON, TYPES, esc, fmtDate, fmtSize, indexNote, inlineImageIds, objUrl, releaseUrls, state, toast, touch, typeIcon, uid, view, visibleTypes } from './core.js';
 import { pageUnit } from './render.js';
 import { allStase } from './home.js';
 import { bindModeBar, modeBarHtml, restoreEditAnchor } from './note.js';
@@ -19,8 +19,8 @@ function renderNewPicker() {
   view().innerHTML = `
     <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">Catatan baru</span></div>
     <div class="picker">
-      ${visibleTypes().map(([k, t]) => `<a class="pick" href="#/baru/${k}"><span class="big">${t.icon}</span><b>${esc(t.label)}</b><small>${esc(pickHint(k))}</small></a>`).join('')}
-      <a class="pick pick-claude" href="#/tempel"><span class="big">✨</span><b>Tempel dari AI</b><small>Jawaban Claude, ChatGPT, atau Gemini jadi catatan baru atau tambahan catatan</small></a>
+      ${visibleTypes().map(([k, t]) => `<a class="pick" href="#/baru/${k}"><span class="big">${typeIcon(k)}</span><b>${esc(t.label)}</b><small>${esc(pickHint(k))}</small></a>`).join('')}
+      <a class="pick pick-claude" href="#/tempel"><span class="big">${icon('sparkles')}</span><b>Tempel dari AI</b><small>Jawaban Claude, ChatGPT, atau Gemini jadi catatan baru atau tambahan catatan</small></a>
     </div>`;
 }
 
@@ -151,7 +151,7 @@ function openTableEditor(initialRows, { editing = false, sheets = null, onSave, 
   ov.innerHTML = `
     <div class="tbl-panel" role="dialog" aria-label="Edit tabel">
       <div class="topbar">
-        <button class="iconbtn" data-act="cancel" aria-label="Batal">✕</button>
+        <button class="iconbtn" data-act="cancel" aria-label="Batal">${icon('x')}</button>
         <span class="grow title">${editing ? 'Edit tabel' : 'Tabel baru'}</span>
         <button class="btn small" data-act="save">${editing ? 'Simpan' : 'Sisipkan'}</button>
       </div>
@@ -174,8 +174,8 @@ function openTableEditor(initialRows, { editing = false, sheets = null, onSave, 
   const draw = (focus) => {
     const cols = Math.max(1, ...rows.map((r) => r.length));
     rows = rows.map((r) => Array.from({ length: cols }, (_, k) => r[k] ?? ''));
-    grid.innerHTML = `<thead><tr><th></th>${rows[0].map((_, c) => `<th><button type="button" class="tbl-x" data-delcol="${c}" aria-label="Hapus kolom ${c + 1}" ${cols < 2 ? 'disabled' : ''}>✕</button></th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r, ri) => `<tr class="${ri === 0 ? 'tbl-head' : ''}"><th><button type="button" class="tbl-x" data-delrow="${ri}" aria-label="Hapus baris ${ri + 1}" ${rows.length < 2 ? 'disabled' : ''}>✕</button></th>${r.map((c, ci) => `<td><input data-r="${ri}" data-c="${ci}" value="${esc(c)}" ${ri === 0 ? 'placeholder="Judul"' : ''} autocomplete="off"></td>`).join('')}</tr>`).join('')}</tbody>`;
+    grid.innerHTML = `<thead><tr><th></th>${rows[0].map((_, c) => `<th><button type="button" class="tbl-x" data-delcol="${c}" aria-label="Hapus kolom ${c + 1}" ${cols < 2 ? 'disabled' : ''}>${icon('x')}</button></th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r, ri) => `<tr class="${ri === 0 ? 'tbl-head' : ''}"><th><button type="button" class="tbl-x" data-delrow="${ri}" aria-label="Hapus baris ${ri + 1}" ${rows.length < 2 ? 'disabled' : ''}>${icon('x')}</button></th>${r.map((c, ci) => `<td><input data-r="${ri}" data-c="${ci}" value="${esc(c)}" ${ri === 0 ? 'placeholder="Judul"' : ''} autocomplete="off"></td>`).join('')}</tr>`).join('')}</tbody>`;
     if (focus) grid.querySelector(`input[data-r="${focus[0]}"][data-c="${focus[1]}"]`)?.focus();
   };
   draw();
@@ -269,20 +269,20 @@ async function renderEditor(id, type, quickNew = false) {
   view().innerHTML = `
     <div class="topbar">
       <button class="iconbtn" id="cancel" aria-label="Batal" title="Batal">${icon('x')}</button>
-      <span class="grow title">${quick ? '⚡ Catatan cepat' : existing ? 'Ubah catatan' : draft ? 'Periksa hasil tempel' : 'Catatan baru'}</span>
+      <span class="grow title">${quick ? 'Catatan cepat' : existing ? 'Ubah catatan' : draft ? 'Periksa hasil tempel' : 'Catatan baru'}</span>
       ${quick ? '<span class="autosave muted" id="autosave" aria-live="polite"></span>' : ''}
       <button class="btn small" id="save">${quick ? 'Selesai' : 'Simpan'}</button>
     </div>
     <form class="editor ${quick ? 'quick-editor' : ''}" onsubmit="return false">
       <div class="row ${quick ? 'hidden' : ''}">
-        <select id="e-type" aria-label="Jenis">${visibleTypes(note.type).map(([k, t]) => `<option value="${k}" ${k === note.type ? 'selected' : ''}>${t.icon} ${esc(t.label)}</option>`).join('')}</select>
+        <select id="e-type" aria-label="Jenis">${visibleTypes(note.type).map(([k, t]) => `<option value="${k}" ${k === note.type ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select>
         <input id="e-stase" list="stase-list" placeholder="Stase" value="${esc(note.stase)}" aria-label="Stase">
         <datalist id="stase-list">${allStase().map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
       </div>
       <input id="e-title" class="title-input ${quick ? 'hidden' : ''}" placeholder="Judul (mis. STEMI anterior, Metformin)" value="${esc(note.title)}">
       <input id="e-tags" class="${quick ? 'hidden' : ''}" placeholder="Tag, pisahkan dengan koma (mis. kardio, ugd)" value="${esc(note.tags.join(', '))}" autocapitalize="off">
       <div class="body-tools">
-        ${quick ? '<label class="btn small">📷 Kamera<input type="file" id="f-camera" accept="image/*" capture="environment" hidden></label>' : ''}
+        ${quick ? `<label class="btn small">${icon('camera')} Kamera<input type="file" id="f-camera" accept="image/*" capture="environment" hidden></label>` : ''}
         <div class="fmt" role="group" aria-label="Format teks">
           <button type="button" class="fmtbtn" data-fmt="bold" aria-label="Tebal" title="Tebal (Ctrl/⌘+B)"><b>B</b></button>
           <button type="button" class="fmtbtn" data-fmt="italic" aria-label="Miring" title="Miring (Ctrl/⌘+I)"><i>I</i></button>
@@ -295,18 +295,18 @@ async function renderEditor(id, type, quickNew = false) {
           </select>
         </div>
         <button type="button" class="btn small ghost" id="t-table">▦ Tabel</button>
-        <label class="btn small ghost">🖼️ Gambar<input type="file" id="f-inline" accept="image/*" multiple hidden></label>
-        <label class="btn small ghost">📊 Impor tabel Excel / CSV<input type="file" id="f-table" accept=".csv,.tsv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+        <label class="btn small ghost">${icon('image')} Gambar<input type="file" id="f-inline" accept="image/*" multiple hidden></label>
+        <label class="btn small ghost">${icon('table')} Impor tabel Excel / CSV<input type="file" id="f-table" accept=".csv,.tsv,.xlsx,.xlsm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
       </div>
       <textarea id="e-body" aria-label="Isi catatan" placeholder="${quick ? 'Tulis cepat apa saja… Nanti bisa dipindahkan atau ditambahkan ke catatan yang sudah ada.' : 'Tulis catatan… Baris &#39;## Judul&#39; atau &#39;Label:&#39; menjadi bagian yang bisa dilipat. [[Judul catatan lain]] untuk menautkan.'}">${esc(note.body)}</textarea>
-      ${note.type === 'kasus' ? '<p class="hint">🔒 Jangan tulis nama, No. RM, NIK, atau alamat pasien. Gunakan inisial dan usia.</p>' : ''}
-      ${note.feed ? '<p class="hint">✨ Tulis tambahanmu di bagian <b>## Catatanku</b> agar tetap ada saat catatan ini direvisi. Editan di luar bagian itu akan ditanyakan dulu sebelum revisi dipasang. <button type="button" class="linkbtn" id="e-mine">＋ Bagian Catatanku</button></p>' : ''}
+      ${note.type === 'kasus' ? `<p class="hint hint-ic">${icon('lock')} <span>Jangan tulis nama, No. RM, NIK, atau alamat pasien. Gunakan inisial dan usia.</span></p>` : ''}
+      ${note.feed ? `<p class="hint">Tulis tambahanmu di bagian <b>## Catatanku</b> agar tetap ada saat catatan ini direvisi. Editan di luar bagian itu akan ditanyakan dulu sebelum revisi dipasang. <button type="button" class="linkbtn" id="e-mine">＋ Bagian Catatanku</button></p>` : ''}
       <h4 class="section">Lampiran</h4>
       <div class="attach-actions">
-        <label class="btn ghost">📷 Foto / video<input type="file" id="f-visual" accept="image/*,video/*" multiple hidden></label>
-        <button type="button" class="btn ghost" id="rec">🎙️ Rekam suara</button>
-        <label class="btn ghost">📎 File audio<input type="file" id="f-audio" accept="audio/*" multiple hidden></label>
-        <label class="btn ghost">📄 PDF / Word<input type="file" id="f-doc" accept="${DOC_ACCEPT}" multiple hidden></label>
+        <label class="btn ghost">${icon('camera')} Foto / video<input type="file" id="f-visual" accept="image/*,video/*" multiple hidden></label>
+        <button type="button" class="btn ghost" id="rec">${icon('mic')} Rekam suara</button>
+        <label class="btn ghost">${icon('paperclip')} File audio<input type="file" id="f-audio" accept="audio/*" multiple hidden></label>
+        <label class="btn ghost">${icon('filetext')} PDF / Word<input type="file" id="f-doc" accept="${DOC_ACCEPT}" multiple hidden></label>
       </div>
       <div id="recorder" class="recorder hidden"><span class="dot"></span><span id="rec-time">00:00</span><button type="button" class="btn small danger" id="rec-stop">Selesai</button></div>
       <div id="e-media" class="e-media"></div>
@@ -575,7 +575,7 @@ function renderEditorMedia() {
         <small>${m.kind === 'doc' ? `${esc(m.name)} · ${m.pageCount ? m.pageCount + ' ' + pageUnit(m) + ' · ' : ''}` : m.kind === 'image' ? 'Foto · ' : m.kind === 'video' ? 'Video · ' : 'Audio · '}${fmtSize(m.size)}${m.kind === 'doc' && m.docType !== 'other' && !(m.docPages || []).join('').trim() ? ' · isi tidak terbaca' : ''}${m.kind === 'image' && inTextIds.has(m.id) ? ' · di dalam teks' : ''}</small>
         ${m.kind === 'image' && !inTextIds.has(m.id) ? '<button type="button" class="linkbtn e-inline">↩︎ Sisipkan ke teks</button>' : ''}
       </div>
-      <button type="button" class="iconbtn e-del" aria-label="Hapus lampiran">🗑️</button>`;
+      <button type="button" class="iconbtn e-del" aria-label="Hapus lampiran">${icon('trash')}</button>`;
     row.querySelector('input').oninput = (e) => { m.caption = e.target.value; m.dirty = true; state.editor.dirty = true; };
     const ins = row.querySelector('.e-inline');
     if (ins) ins.onclick = () => { insertIntoBody(`![${(m.caption || '').replace(/[\[\]]/g, '')}](img:${m.id})`); renderEditorMedia(); };

@@ -26,7 +26,7 @@ function quickTitle(body) {
 function quickBannerHtml() {
   const n = quickNotes().length;
   if (!n || state.query.trim()) return '';
-  return `<a class="quick-banner" href="#/cepat"><span class="qb-ic" aria-hidden="true">⚡</span><span class="grow"><b>${n} catatan cepat</b> belum dipindahkan</span><span aria-hidden="true">›</span></a>`;
+  return `<a class="quick-banner" href="#/cepat"><span class="qb-ic" aria-hidden="true">${icon('zap')}</span><span class="grow"><b>${n} catatan cepat</b> belum dipindahkan</span><span aria-hidden="true">›</span></a>`;
 }
 
 // Pesan singkat dengan satu tombol (mis. Batalkan).
@@ -74,12 +74,12 @@ function renderQuickInbox() {
   view().innerHTML = `
     <div class="topbar">
       <a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a>
-      <span class="grow title">⚡ Catatan cepat</span>
+      <span class="grow title">Catatan cepat</span>
       <a href="#/cepat/baru" class="btn small">＋ Tulis</a>
     </div>
     <p class="hint">Tulis cepat dulu, rapikan nanti. Buka catatan cepat untuk menambahkannya ke catatan yang sudah ada, menjadikannya catatan baru, atau merapikannya dengan AI.</p>
     <div id="results" class="results">
-      ${list.length ? list.map((n) => cardHtml(n, null)).join('') : '<div class="empty small"><div class="big">⚡</div><p>Kotak masuk kosong. Ketuk <b>＋ Tulis</b> atau tombol ⚡ di beranda.</p></div>'}
+      ${list.length ? list.map((n) => cardHtml(n, null)).join('') : `<div class="empty small"><div class="big">${icon('zap')}</div><p>Kotak masuk kosong. Ketuk <b>＋ Tulis</b> atau tombol petir di beranda.</p></div>`}
     </div>`;
   view().querySelectorAll('[data-thumb]').forEach(async (img) => {
     const m = await db.getMedia(img.dataset.thumb);
@@ -111,7 +111,7 @@ async function renderQuick(id) {
   view().innerHTML = `
     <div class="topbar">
       <a href="#/cepat" class="iconbtn" aria-label="Kembali ke catatan cepat" title="Kembali">${icon('back')}</a>
-      <span class="grow crumb">⚡ ${esc(q.title || 'Catatan cepat')}</span>
+      <span class="grow crumb">${esc(q.title || 'Catatan cepat')}</span>
       <a href="#/ubah/${q.id}" class="btn small ghost">${icon('edit')} Ubah</a>
     </div>
     <p class="muted small-meta">Ditulis ${new Date(q.created).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}${q.updated - q.created > 60000 ? ` · diubah ${fmtDate(q.updated)}` : ''}</p>
@@ -120,11 +120,11 @@ async function renderQuick(id) {
     <div class="qblocks">
       ${blocks.map((b, i) => `<div class="qblock ${blocks.length > 1 ? '' : 'single'}">${blocks.length > 1 ? `<input type="checkbox" class="qcheck" data-i="${i}" checked aria-label="Pilih bagian ${i + 1}">` : ''}<div class="body">${renderBody(b, null, 'bebas')}</div></div>`).join('') || '<p class="muted">(belum ada teks)</p>'}
     </div>
-    ${loose.length ? `<p class="hint">📎 ${loose.map((m) => `${KIND_ICON[m.kind]} ${esc(m.name || m.kind)}`).join(', ')} ikut pindah bila semua bagian dipindahkan.</p>` : ''}
+    ${loose.length ? `<p class="hint">${loose.map((m) => `${KIND_ICON[m.kind]} ${esc(m.name || m.kind)}`).join(', ')} ikut pindah bila semua bagian dipindahkan.</p>` : ''}
     <div class="quick-actions">
-      <button type="button" class="btn" id="q-add">➕ Tambah ke catatan</button>
-      <button type="button" class="btn ghost" id="q-new">📄 Jadikan catatan baru</button>
-      <button type="button" class="btn ghost" id="q-ai">✨ Rapikan dengan AI</button>
+      <button type="button" class="btn" id="q-add">${icon('plus')} Tambah ke catatan</button>
+      <button type="button" class="btn ghost" id="q-new">${icon('filetext')} Jadikan catatan baru</button>
+      <button type="button" class="btn ghost" id="q-ai">${icon('sparkles')} Rapikan dengan AI</button>
       <button type="button" class="btn danger ghost" id="q-del">${icon('trash')} Hapus</button>
     </div>
     <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
@@ -237,7 +237,7 @@ function quickPositions(target) {
   const pos = [
     ['⬇️ Paling bawah', appendEnd],
     [`🆕 Bagian baru “Tambahan ${quickStamp()}”`, (body, t) => appendEnd(body, `## Tambahan ${quickStamp()}\n\n${t}`)],
-    ['🧩 Sebar ke bagian yang judulnya sama', mergeBySections],
+    ['Sebar ke bagian yang judulnya sama', mergeBySections],
   ];
   const lines = (target.body || '').split('\n');
   lines.forEach((l, i) => {
@@ -300,7 +300,7 @@ function quickPickPosition(q, sel, target) {
     <p class="qpick-target">${(TYPES[target.type] || TYPES.bebas).icon} <b>${esc(judulEYD(target.title || '(tanpa judul)'))}</b> <button type="button" class="linkbtn" id="qp-back">Ganti</button></p>
     <h4 class="qpick-h">Taruh di</h4>
     <div class="qpos">${pos.map(([label], i) => `<label class="qpos-row"><input type="radio" name="qpos" value="${i}" ${i === 0 ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>
-    <label class="qpos-row qpos-ai"><input type="checkbox" id="qp-ai"><span>✨ Rapikan dengan AI dulu, disesuaikan dengan bagian-bagian catatan ini (hasilnya ditampilkan sebelum dipindah)</span></label>
+    <label class="qpos-row qpos-ai"><input type="checkbox" id="qp-ai"><span>Rapikan dengan AI dulu, disesuaikan dengan bagian-bagian catatan ini (hasilnya ditampilkan sebelum dipindah)</span></label>
     <button type="button" class="btn qpick-go" id="qp-go">Pindahkan</button>`;
   openSheet('Tambah ke catatan', box);
   box.querySelector('#qp-back').onclick = () => quickPickTarget(q, sel);
@@ -444,7 +444,7 @@ async function quickTidy(q, sel, target = null, insert = null) {
   if (!plainBody(text).trim()) { toast('Belum ada teks untuk dirapikan'); return; }
   if (tanya.PRIVACY_RE.test(text) && !confirm('Sepertinya ada identitas pasien (nama, No. RM, NIK). Teks akan dikirim ke layanan AI. Tetap lanjutkan?')) return;
   const box = document.createElement('div');
-  box.innerHTML = '<p class="muted qai-wait">✨ Sedang merapikan…</p>';
+  box.innerHTML = '<p class="muted qai-wait">Sedang merapikan…</p>';
   openSheet(target ? 'Rapikan lalu pindahkan' : 'Rapikan dengan AI', box);
   let res;
   try {

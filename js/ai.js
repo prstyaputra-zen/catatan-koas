@@ -98,7 +98,7 @@ async function renderAi() {
   const staseOpts = `<option value="">Bebas (AI memilih)</option>` + STASE.map((x) => `<option>${esc(x)}</option>`).join('');
   // Hanya catatan Auto updates yang bisa direvisi rutin (isinya ada di repo data); catatan pribadi: pakai Tempel dari AI.
   const feedNotes = [...state.notes.values()].filter((n) => n.id.startsWith('ilmu-')).sort((a, b) => a.title.localeCompare(b.title, 'id'));
-  const targetOpts = `<option value="">📄 Jadikan catatan baru</option><optgroup label="Tambahkan ke catatan Auto updates">`
+  const targetOpts = `<option value="">Jadikan catatan baru</option><optgroup label="Tambahkan ke catatan Auto updates">`
     + feedNotes.map((n) => `<option value="${esc(n.id.slice(5))}">${esc(n.title.slice(0, 70))}</option>`).join('') + '</optgroup>';
   view().innerHTML = `
     <header class="page-head"><h1>AI</h1><p>Tanya jawab dari catatanmu, permintaan catatan baru, dan Auto updates.</p></header>
@@ -106,8 +106,8 @@ async function renderAi() {
       <section>
         <h4>Tanya AI</h4>
         <p>Tanya jawab langsung, berdasarkan catatanmu sendiri, lewat API gratis Gemini dan Groq.</p>
-        <div class="row"><a class="btn" href="#/ai/tanya">💬 Buka Tanya AI</a></div>
-        <p class="hint">Bisa juga dibuka dari halaman mana pun lewat tombol 💬 di kiri bawah.</p>
+        <div class="row"><a class="btn" href="#/ai/tanya">${icon('chat')} Buka Tanya AI</a></div>
+        <p class="hint">Bisa juga dibuka dari halaman mana pun lewat tombol obrolan di kiri bawah.</p>
       </section>
       <section>
         <h4>Minta Catatan Baru</h4>
@@ -119,8 +119,8 @@ async function renderAi() {
           <p class="hint">Dengan link share ChatGPT, rutin membaca seluruh percakapan beserta gambarnya, mencocokkan angka dengan sumber resmi, lalu menyusunnya dengan format catatan koas. Bila memilih catatan Auto updates, hanya bagian yang belum ada yang ditambahkan sebagai revisi. Topik boleh dikosongkan. Biarkan link share tetap aktif sampai permintaan selesai.</p>
           <div class="row"><select id="ai-stase" aria-label="Stase">${staseOpts}</select><select id="ai-type" aria-label="Jenis">${typeOpts}</select></div>
           <div class="row wrap">
-            <button type="button" class="btn" id="ai-send" ${token ? '' : 'disabled'}>📨 Kirim ke rutin AI</button>
-            <button type="button" class="btn ghost" id="ai-copy">📋 Salin prompt untuk Claude</button>
+            <button type="button" class="btn" id="ai-send" ${token ? '' : 'disabled'}>${icon('send')} Kirim ke rutin AI</button>
+            <button type="button" class="btn ghost" id="ai-copy">${icon('copy')} Salin prompt untuk Claude</button>
           </div>
           <p class="hint">${token ? 'Dikirim ke antrean di repo data privat; rutin AI berikutnya mengerjakannya lebih dulu, lalu hasilnya masuk sebagai catatan Auto updates.' : 'Kirim otomatis butuh token GitHub (lihat Koneksi GitHub di bawah). Tanpa token, salin prompt, tempel di aplikasi Claude, lalu masukkan jawabannya lewat Tempel dari AI.'} Tetap hindari data pasien: permintaan dibaca layanan AI.</p>
         </form>
@@ -137,7 +137,7 @@ async function renderAi() {
       <section>
         <h4>Tempel dari AI</h4>
         <p>Jadikan jawaban Claude, ChatGPT, atau Gemini catatan baru, atau tambahkan ke catatan yang sudah ada.</p>
-        <div class="row wrap"><a class="btn ghost" href="#/tempel">✨ Tempel dari AI</a><button type="button" class="btn ghost" id="ai-fmt">📋 Salin prompt format</button></div>
+        <div class="row wrap"><a class="btn ghost" href="#/tempel">${icon('sparkles')} Tempel dari AI</a><button type="button" class="btn ghost" id="ai-fmt">${icon('copy')} Salin prompt format</button></div>
       </section>
       <section>
         <h4>Jenis dan Stase</h4>
@@ -150,7 +150,7 @@ async function renderAi() {
           ? `<p>Terhubung ke repo data privat <b>${esc(github.githubRepo())}</b>: Auto updates, permintaan, serta jenis dan stase dibaca dan ditulis di sana.</p><div class="row"><button type="button" class="btn ghost danger" id="gh-del">Hapus token dari semua perangkat</button></div>`
           : `<p>Auto updates dan permintaan ke rutin AI disimpan di repo privat <b>${esc(github.githubRepo())}</b>, jadi aplikasi butuh token untuk membacanya. Buat <b>fine-grained personal access token</b> di GitHub (Settings › Developer settings) dengan akses <b>hanya</b> ke repo itu dan izin <b>Contents: Read and write</b>, beri masa berlaku, lalu tempel di sini. Cukup sekali: perangkat lain menerimanya lewat sinkron Google Drive.</p>
              <div class="row"><input id="gh-token" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Token GitHub"><button type="button" class="btn" id="gh-save">Simpan</button></div>`}
-        <p class="hint">🔒 Token ikut sinkron Google Drive dalam keadaan terenkripsi dengan kata sandi sinkronmu (Google tidak bisa membacanya), tidak masuk file backup, dan hanya dikirim ke api.github.com. Siapa pun yang membuka perangkatmu dalam keadaan tidak terkunci bisa memakainya; cabut token di GitHub bila perangkat hilang.</p>
+        <p class="hint">Token ikut sinkron Google Drive dalam keadaan terenkripsi dengan kata sandi sinkronmu (Google tidak bisa membacanya), tidak masuk file backup, dan hanya dikirim ke api.github.com. Siapa pun yang membuka perangkatmu dalam keadaan tidak terkunci bisa memakainya; cabut token di GitHub bila perangkat hilang.</p>
       </section>
     </div>`;
   bindFeedSection();
@@ -251,7 +251,7 @@ function renderAiPending() {
   };
 }
 
-const REQ_STATUS = { menunggu: '⏳ Menunggu', dikerjakan: '⚙️ Dikerjakan', selesai: '✅ Selesai', gagal: '⚠️ Gagal', disalin: '📋 Prompt disalin' };
+const REQ_STATUS = { menunggu: 'Menunggu', dikerjakan: 'Dikerjakan', selesai: 'Selesai', gagal: 'Gagal', disalin: 'Prompt disalin' };
 
 async function loadAiHistory() {
   const box = $('#ai-history');
@@ -273,7 +273,7 @@ async function loadAiHistory() {
     const link = r.status === 'selesai' && nid ? (state.notes.has(nid) ? `<a class="btn small ghost" href="#/catatan/${esc(nid)}">Buka</a>` : '<small class="muted">menunggu diimpor</small>') : '';
     const cancel = r.status === 'menunggu' && token ? `<button type="button" class="btn small ghost" data-cancel="${esc(r.id)}">Batalkan</button>` : '';
     const recopy = r.status === 'disalin' ? `<button type="button" class="btn small ghost" data-recopy="${esc(r.id)}">Salin lagi</button>` : '';
-    return `<div class="ai-item"><span class="grow"><b>${esc(r.topik)}</b><small>${REQ_STATUS[r.status] || esc(r.status)} · ${r.created ? fmtDate(Date.parse(r.created)) : ''}${r.stase ? ' · ' + esc(r.stase) : ''}${r.share ? ' · 🔗 ChatGPT' : ''}${r.target ? ' · revisi' : ''}${r.catatan ? ' · ' + esc(String(r.catatan)) : ''}</small></span>${link}${cancel}${recopy}</div>`;
+    return `<div class="ai-item"><span class="grow"><b>${esc(r.topik)}</b><small>${REQ_STATUS[r.status] || esc(r.status)} · ${r.created ? fmtDate(Date.parse(r.created)) : ''}${r.stase ? ' · ' + esc(r.stase) : ''}${r.share ? ' · dari ChatGPT' : ''}${r.target ? ' · revisi' : ''}${r.catatan ? ' · ' + esc(String(r.catatan)) : ''}</small></span>${link}${cancel}${recopy}</div>`;
   }).join('') : '<p class="hint">Belum ada permintaan.</p>');
   box.onclick = async (e) => {
     const c = e.target.closest('[data-cancel]')?.dataset.cancel;

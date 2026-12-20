@@ -37,19 +37,19 @@ function renderPaste(targetId) {
       <ol class="steps">
         <li>Di Claude, ChatGPT, atau Gemini, ketuk <b>Salin</b> (Copy) di bawah jawaban yang ingin disimpan.</li>
         <li>Kembali ke sini dan tempel. Jawaban biasa tanpa format juga bisa; ulangi untuk jawaban berikutnya.</li>
-        <li>Khusus Claude: kirim prompt ini di akhir obrolan supaya materinya tersalin utuh, rapi, dan gambarnya ikut. <button type="button" class="btn small ghost" id="copyprompt">📋 Salin prompt</button></li>
+        <li>Khusus Claude: kirim prompt ini di akhir obrolan supaya materinya tersalin utuh, rapi, dan gambarnya ikut. <button type="button" class="btn small ghost" id="copyprompt">${icon('copy')} Salin prompt</button></li>
       </ol>
       <label class="field"><span>Simpan ke</span>
         <select id="p-target">
-          <option value="">📄 Catatan baru</option>
+          <option value="">Catatan baru</option>
           <optgroup label="Tambahkan ke catatan yang ada">${notes.map(opt).join('')}</optgroup>
         </select>
       </label>
       <p class="hint" id="p-target-hint"></p>
-      <div class="row"><button type="button" class="btn" id="pastebtn">📥 Tempel</button><span class="hint grow">atau tahan lalu pilih Tempel di kotak bawah</span></div>
+      <div class="row"><button type="button" class="btn" id="pastebtn">${icon('clipboard')} Tempel</button><span class="hint grow">atau tahan lalu pilih Tempel di kotak bawah</span></div>
       <textarea id="p-text" class="paste-box" placeholder="Tempel jawaban AI di sini…"></textarea>
       <div id="p-preview" class="paste-preview hidden"></div>
-      <p class="hint">🔒 Periksa lagi isinya. Jawaban AI bisa keliru, cocokkan dengan guideline atau buku sebelum dipakai.</p>
+      <p class="hint">Periksa lagi isinya. Jawaban AI bisa keliru, cocokkan dengan guideline atau buku sebelum dipakai.</p>
       <button type="button" class="btn" id="p-next" disabled>Lanjut ke editor</button>
     </div>`;
   const box = $('#p-text');

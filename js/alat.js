@@ -2,6 +2,7 @@
 import { BMI_SYSTEMS, FLUID_CAP_DAY, PUYER_DRUGS, bmiSummaryText, brocaStatus, computeBmi, computeFluid, computePuyer, fluidSummaryText, fmtKg, fmtNum, fmtTablets, parseNum, puyerRecipe, puyerSummaryText } from './tools.js';
 import { icon } from './icons.js';
 import { $, esc, releaseUrls, state, toast, view } from './core.js';
+import { normalize } from './search.js';
 
 // ---------- Alat: kalkulator klinis ----------
 
@@ -40,8 +41,21 @@ function renderTools() {
   releaseUrls();
   view().innerHTML = `
     <header class="page-head"><h1>Alat</h1><p>Kalkulator dan alat bantu klinis. Semua jalan tanpa internet, kecuali draf AI.</p></header>
-    ${TOOL_GROUPS.map((g) => `<h2 class="glist-h">${g.title}</h2>
-    <div class="glist">${g.items.map((t) => `<a class="glist-row" href="${t.href}"><span class="tile ch-${t.ch || 'tools'}" aria-hidden="true">${icon(t.ic)}</span><span class="grow"><b>${t.label}</b><small>${t.sub}</small></span>${icon('chevron')}</a>`).join('')}</div>`).join('')}`;
+    <div class="searchbox al-cari">${icon('search')}<input id="al-q" type="search" placeholder="Cari alat: gcs, natrium, drip…" aria-label="Cari alat" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
+    ${TOOL_GROUPS.map((g) => `<section class="al-grup"><h2 class="glist-h">${g.title}</h2>
+    <div class="glist">${g.items.map((t) => `<a class="glist-row" href="${t.href}" data-cari="${esc(normalize(`${t.label} ${t.sub} ${g.title}`))}"><span class="tile ch-${t.ch || 'tools'}" aria-hidden="true">${icon(t.ic)}</span><span class="grow"><b>${t.label}</b><small>${t.sub}</small></span>${icon('chevron')}</a>`).join('')}</div></section>`).join('')}
+    <p class="empty small hidden" id="al-kosong">Tidak ada alat yang cocok. Coba kata lain, misalnya nama skor atau elektrolit.</p>`;
+  // Saring daftar: semua kata harus ada di nama, keterangan, atau kelompok alat.
+  $('#al-q').oninput = (e) => {
+    const kata = normalize(e.target.value).split(/\s+/).filter(Boolean);
+    let ada = 0;
+    view().querySelectorAll('.al-grup').forEach((g) => {
+      let n = 0;
+      g.querySelectorAll('.glist-row').forEach((r) => { const ok = kata.every((k) => r.dataset.cari.includes(k)); r.hidden = !ok; n += ok; });
+      g.hidden = !n; ada += n;
+    });
+    $('#al-kosong').classList.toggle('hidden', ada > 0);
+  };
 }
 
 // Tombol salin & jadikan catatan untuk hasil kalkulator.
@@ -54,7 +68,7 @@ function bindCalcActions(text, title, tags) {
     location.hash = '#/baru/bebas';
   };
 }
-const calcActionsHtml = '<div class="row"><button type="button" class="btn ghost" id="c-copy">📋 Salin hasil</button><button type="button" class="btn ghost" id="c-note">📝 Jadikan catatan</button></div>';
+const calcActionsHtml = `<div class="row"><button type="button" class="btn ghost" id="c-copy">${icon('copy')} Salin hasil</button><button type="button" class="btn ghost" id="c-note">${icon('filetext')} Jadikan catatan</button></div>`;
 const unitInput = (id, label, unit, ph, val = '') => `<label class="field"><span>${label}</span><span class="unit"><input id="${id}" inputmode="decimal" placeholder="${ph}" value="${val}" autocomplete="off"><i>${unit}</i></span></label>`;
 
 // ---------- Kalkulator puyer ----------
@@ -73,7 +87,7 @@ function renderPuyer() {
         ${unitInput('p-n', 'Jumlah bungkus', 'bks', 'otomatis')}
       </div>
       <label class="field"><span>Pembulatan jumlah tablet</span><select id="p-round"><option value="0.25">¼ tablet</option><option value="0.5">½ tablet</option><option value="0">Tanpa pembulatan</option></select></label>
-      <h4 class="section">Obat dalam Racikan</h4>
+      <h4 class="section">Obat dalam racikan</h4>
       <div id="p-rows" class="drug-rows"></div>
       <button type="button" class="btn ghost" id="p-add">${icon('plus')} Tambah obat</button>
     </form>
@@ -125,7 +139,7 @@ function renderPuyer() {
             <div><dt>Dosis aktual</dt><dd>${fmtNum(it.perKgDose, 2)} mg/kg/dosis · ${fmtNum(it.perKgDay, 2)} mg/kg/hari · ${fmtNum(it.daily, 1)} mg/hari</dd></div>
             <div><dt>Target sebelum pembulatan</dt><dd>${fmtNum(it.target, 2)} mg/bungkus${Math.abs(it.deviation) >= 0.5 ? ` (selisih ${it.deviation > 0 ? '+' : ''}${fmtNum(it.deviation, 1)}%)` : ''}</dd></div>
           </dl>
-          ${it.warn.map((x) => `<p class="warn-line">⚠️ ${esc(x)}</p>`).join('')}
+          ${it.warn.map((x) => `<p class="warn-line">${icon('alert')} ${esc(x)}</p>`).join('')}
           ${it.note ? `<p class="hint">${esc(it.note)}</p>` : ''}
         </div>`).join('')}
       <pre class="recipe">${esc(puyerRecipe(r))}</pre>
@@ -220,7 +234,7 @@ function renderFluid() {
           <div><dt>16 jam berikutnya</dt><dd><b>${fmtNum(d.next)} mL/jam</b> · ${fmtNum(r.dropFactor === 60 ? d.next : d.tpmNext)} tetes/menit</dd></div>
           <div><dt>Total 24 jam</dt><dd>${fmtNum(d.total, 0)} mL</dd></div>
         </dl>
-        ${d.pct >= 10 ? '<p class="warn-line">⚠️ Dehidrasi berat/syok: lakukan resusitasi cairan dulu, lalu nilai ulang sebelum memakai rencana ini.</p>' : ''}
+        ${d.pct >= 10 ? `<p class="warn-line">${icon('alert')} Dehidrasi berat/syok: lakukan resusitasi cairan dulu, lalu nilai ulang sebelum memakai rencana ini.</p>` : ''}
       </div>` : ''}
       ${calcActionsHtml}`;
     bindCalcActions(fluidSummaryText(r), `Cairan Holliday-Segar BB ${fmtNum(r.weightKg)} kg`, ['cairan', 'holliday-segar']);
@@ -302,7 +316,7 @@ function renderBmi() {
         ${r.waist ? `<div><dt>Lingkar perut</dt><dd>${r.waist.central ? '<b>Obesitas sentral</b>' : 'Normal'} (batas ${r.waist.cut} cm)</dd></div>` : ''}
       </dl>
       <p class="advice">${esc(r.advice)}</p>
-      <div class="row"><button type="button" class="btn ghost" id="b-copy">📋 Salin hasil</button><button type="button" class="btn ghost" id="b-note">📝 Jadikan catatan</button></div>`;
+      <div class="row"><button type="button" class="btn ghost" id="b-copy">${icon('copy')} Salin hasil</button><button type="button" class="btn ghost" id="b-note">${icon('filetext')} Jadikan catatan</button></div>`;
     const text = bmiSummaryText(input, r);
     $('#b-copy').onclick = async () => {
       try { await navigator.clipboard.writeText(text); toast('Hasil disalin'); } catch { toast('Gagal menyalin'); }

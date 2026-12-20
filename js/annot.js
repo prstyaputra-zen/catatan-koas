@@ -1,5 +1,6 @@
 // Coretan & catatan kecil di gambar.
 import { db } from './db.js';
+import { icon } from './icons.js';
 import { esc, state, toast, touch } from './core.js';
 import { openLightbox } from './docviewer.js';
 import { scheduleSync } from './syncui.js';
@@ -73,9 +74,9 @@ function annotateImage(blob, initial) {
     const ov = document.createElement('div');
     ov.className = 'cropper annotator';
     ov.innerHTML = `
-      <div class="topbar"><button class="iconbtn" data-act="cancel" aria-label="Batal">✕</button><span class="grow title">Coret & catatan</span><button class="btn small" data-act="ok">Simpan</button></div>
+      <div class="topbar"><button class="iconbtn" data-act="cancel" aria-label="Batal">${icon('x')}</button><span class="grow title">Coret & catatan</span><button class="btn small" data-act="ok">Simpan</button></div>
       <div class="annot-tools">
-        <div class="seg"><button type="button" data-tool="pen" class="on">✏️ Pena</button><button type="button" data-tool="text">🔤 Catatan</button><button type="button" data-tool="erase">🧽 Hapus</button></div>
+        <div class="seg"><button type="button" data-tool="pen" class="on">${icon('edit')} Pena</button><button type="button" data-tool="text">${icon('filetext')} Catatan</button><button type="button" data-tool="erase">${icon('x')} Hapus</button></div>
         <div class="swatches">${ANNOT_COLORS.map((c, i) => `<button type="button" data-color="${c}" class="${i ? '' : 'on'}" style="background:${c}" aria-label="Warna ${i + 1}"></button>`).join('')}</div>
         <div class="seg"><button type="button" data-size="1" class="on">Tipis</button><button type="button" data-size="2">Tebal</button></div>
         <div class="seg"><button type="button" data-act="undo" aria-label="Urungkan">↶ Urungkan</button><button type="button" data-act="clear">Hapus semua</button></div>

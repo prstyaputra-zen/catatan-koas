@@ -20,7 +20,7 @@ async function renderSettings() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const syncHtml = await syncSectionHtml();
   const pin = await pinInfo();
-  const feedHtml = `<section><h4>✨ Auto Updates dan AI</h4><p>Pengaturan Auto updates, permintaan catatan baru ke AI, revisi yang menunggu, serta jenis dan stase kini ada di tab AI.</p><div class="row"><a class="btn ghost" href="#/ai">Buka tab AI</a></div></section>`;
+  const feedHtml = `<section><h4>Auto updates dan AI</h4><p>Pengaturan Auto updates, permintaan catatan baru ke AI, revisi yang menunggu, serta jenis dan stase kini ada di tab AI.</p><div class="row"><a class="btn ghost" href="#/ai">Buka tab AI</a></div></section>`;
   // Halaman ini dirender asinkron; jangan menimpa tampilan lain bila pengguna sudah pindah.
   if (location.hash !== '#/pengaturan') return;
   view().innerHTML = `
@@ -41,7 +41,7 @@ async function renderSettings() {
       <section>
         <h4>Backup</h4>
         <p>Terakhir: <b>${lastBackup ? fmtDate(lastBackup) : 'belum pernah'}</b>. Simpan file backup ke laptop, iCloud Drive, atau hard disk. File berisi catatan (juga dalam format Markdown, bisa dibuka di Obsidian) dan semua media.</p>
-        <div class="row"><button class="btn" id="export">⬇️ Buat backup</button><label class="btn ghost">⬆️ Pulihkan dari backup<input type="file" id="import" accept=".zip,application/zip" hidden></label></div>
+        <div class="row"><button class="btn" id="export">${icon('download')} Buat backup</button><label class="btn ghost">${icon('upload')} Pulihkan dari backup<input type="file" id="import" accept=".zip,application/zip" hidden></label></div>
       </section>
       <section id="pin-sec">
         <h4>Kunci aplikasi</h4>
@@ -147,7 +147,7 @@ async function exportBackup() {
     console.error(e);
     toast('Backup gagal: ' + (e?.message || e), 6000);
   } finally {
-    if (btn.isConnected) { btn.disabled = false; btn.textContent = '⬇️ Buat backup'; }
+    if (btn.isConnected) { btn.disabled = false; btn.innerHTML = `${icon('download')} Buat backup`; }
   }
 }
 

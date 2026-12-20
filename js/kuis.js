@@ -130,7 +130,7 @@ async function renderKuis(baru = false) {
   let sesi = ambilSesi();
   if (sesi && baru && sesi.selesai) sesi = null;
   if (!sesi) {
-    $('#kuis').innerHTML = '<div class="kuis-panel kuis-muat"><div class="kuis-emoji">🧠</div><p>Menyusun soal dari catatanmu…</p></div>';
+    $('#kuis').innerHTML = `<div class="kuis-panel kuis-muat"><div class="kuis-ikon">${icon('brain')}</div><p>Menyusun soal dari catatanmu…</p></div>`;
     let kartu = null, sumber = 'ai', galat = '';
     try { kartu = await soalAi(); } catch (e) { galat = e.message; }
     if (!kartu) { kartu = sesiKuis().kartu; sumber = 'offline'; }
@@ -148,7 +148,7 @@ async function renderKuis(baru = false) {
     if (!el) return;
     if (!kartu.length) {
       hapusSesi();
-      el.innerHTML = '<div class="kuis-panel kuis-kosong"><div class="kuis-emoji">🗂️</div><h2>Belum Ada Soal</h2><p>Tambah beberapa catatan dengan bagian Definisi, Tatalaksana, atau Red flag. Dengan API key Tanya AI, soal kasus dibuat otomatis dari catatanmu.</p><a class="kuis-btn" href="#/">Kembali</a></div>';
+      el.innerHTML = `<div class="kuis-panel kuis-kosong"><div class="kuis-ikon">${icon('folder')}</div><h2>Belum ada soal</h2><p>Tambah beberapa catatan dengan bagian Definisi, Tatalaksana, atau Red flag. Dengan API key Tanya AI, soal kasus dibuat otomatis dari catatanmu.</p><a class="kuis-btn" href="#/">Kembali</a></div>`;
       return;
     }
     if (sesi.i >= kartu.length) {
@@ -157,10 +157,10 @@ async function renderKuis(baru = false) {
       const { benar } = sesi, sempurna = benar === kartu.length;
       const salah = kartu.filter((_, j) => sesi.hasil[j] === false);
       el.innerHTML = `<div class="kuis-panel kuis-akhir">
-        <div class="kuis-emoji">${sempurna ? '🏆' : benar ? '💪' : '📖'}</div>
+        <div class="kuis-ikon">${icon(sempurna ? 'trophy' : benar ? 'trendup' : 'read')}</div>
         <div class="kuis-skor-besar"><b>${benar}</b>/${kartu.length}</div>
         <p class="kuis-pesan">${sempurna ? 'Sempurna! Siap ditanya dokter pembimbing.' : benar ? 'Lumayan. Yang salah muncul lagi besok.' : 'Tidak apa-apa, ini justru bagian yang perlu dibaca.'}</p>
-        ${sesi.terbaik > 1 ? `<p class="kuis-streak">🔥 Beruntun terbaik: ${sesi.terbaik}</p>` : ''}
+        ${sesi.terbaik > 1 ? `<p class="kuis-streak">${icon('flame')} Beruntun terbaik: ${sesi.terbaik}</p>` : ''}
         ${salah.length ? `<div class="kuis-ulang"><h3>Baca ulang 1 menit</h3>${salah.map((k) => `<button type="button" class="kuis-ulang-item" data-note="${esc(k.note)}" data-sec="${esc(k.key)}"><span>${inlineHtml(k.pilihan[k.benarIdx])}</span><small>${esc(k.judul)} ›</small></button>`).join('')}</div>` : ''}
         <div class="kuis-aksi"><button type="button" class="kuis-btn ghost" id="k-lagi">Sesi baru</button><a class="kuis-btn" href="#/" id="k-done">Selesai</a></div></div>`;
       el.querySelectorAll('[data-note]').forEach((b) => (b.onclick = () => keCatatan(b.dataset.note, b.dataset.sec)));
@@ -170,7 +170,7 @@ async function renderKuis(baru = false) {
     }
     const k = kartu[sesi.i];
     el.innerHTML = `<div class="kuis-panel">
-      <div class="kuis-atas"><span class="kuis-no">Soal ${sesi.i + 1} dari ${kartu.length}${sesi.sumber === 'ai' ? ' · ✨ AI' : ''}</span><span class="kuis-api${sesi.beruntun > 1 ? '' : ' hidden'}">🔥 ${sesi.beruntun}</span></div>
+      <div class="kuis-atas"><span class="kuis-no">Soal ${sesi.i + 1} dari ${kartu.length}${sesi.sumber === 'ai' ? ', dibuat AI' : ''}</span><span class="kuis-api${sesi.beruntun > 1 ? '' : ' hidden'}">${icon('flame')} ${sesi.beruntun}</span></div>
       ${peta()}
       <div class="kuis-asal">${esc(k.judul)}</div>
       <h2 class="kuis-tanya${k.ai ? ' kasus' : ''}">${inlineHtml(k.tanya)}</h2>
@@ -188,9 +188,9 @@ async function renderKuis(baru = false) {
         if (al.textContent.trim() && (j === k.benarIdx || j === pilihanIdx)) al.classList.remove('hidden');
       });
       el.querySelector('.kuis-petunjuk')?.remove();
-      el.querySelector('.kuis-umpan').innerHTML = `<div class="umpan ${ok ? 'ok' : 'x'}"><b>${ok ? ['Tepat!', 'Benar!', 'Mantap!'][sesi.i % 3] : 'Belum tepat.'}</b>${ok ? (sesi.beruntun > 1 ? ` 🔥 ${sesi.beruntun} beruntun` : '') : ` Jawabannya <b>${HURUF[k.benarIdx]}</b>.`}
+      el.querySelector('.kuis-umpan').innerHTML = `<div class="umpan ${ok ? 'ok' : 'x'}"><b>${ok ? ['Tepat!', 'Benar!', 'Mantap!'][sesi.i % 3] : 'Belum tepat.'}</b>${ok ? (sesi.beruntun > 1 ? ` ${sesi.beruntun} kali beruntun.` : '') : ` Jawabannya <b>${HURUF[k.benarIdx]}</b>.`}
         ${k.jelas ? `<p class="umpan-jelas">${inlineHtml(k.jelas)}</p>` : ''}</div>
-        <div class="kuis-aksi"><button type="button" class="kuis-btn ghost" id="k-buka">Lihat catatan</button><button type="button" class="kuis-btn" id="k-next">${sesi.i + 1 < kartu.length ? 'Lanjut →' : 'Lihat hasil'}</button></div>`;
+        <div class="kuis-aksi"><button type="button" class="kuis-btn ghost" id="k-buka">Lihat catatan</button><button type="button" class="kuis-btn" id="k-next">${sesi.i + 1 < kartu.length ? 'Lanjut' : 'Lihat hasil'}</button></div>`;
       $('#k-buka').onclick = () => keCatatan(k.note, k.key);
       $('#k-next').onclick = () => { sesi.i++; sesi.dijawab = null; simpanSesi(sesi); tampil(); };
       $('#k-next').focus({ preventScroll: true });

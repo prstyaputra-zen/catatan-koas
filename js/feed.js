@@ -269,7 +269,7 @@ function revisionBannerHtml(n) {
   if ((n.feed?.rev || 0) >= rev || (n.feedSkip || 0) >= rev) return '';
   const when = Date.parse(it.revised) ? ` · ${fmtDate(Date.parse(it.revised))}` : '';
   return `<div class="rev-banner" id="rev-banner">
-      <p><b>🔄 Revisi tersedia (rev ${rev}${when})</b><br>Catatan ini sudah kamu ubah, jadi revisi belum dipasang. Lihat perubahannya dulu sebelum memutuskan.</p>
+      <p><b>Revisi tersedia (rev ${rev}${when})</b><br>Catatan ini sudah kamu ubah, jadi revisi belum dipasang. Lihat perubahannya dulu sebelum memutuskan.</p>
       <div class="row"><button type="button" class="btn small" data-rev="show">Lihat perubahan</button><button type="button" class="btn small ghost" data-rev="skip">Tetap versiku</button></div>
     </div>`;
 }
@@ -354,7 +354,7 @@ async function showRevisionPreview(n) {
 
   // 3. Yang dibawa dan yang hilang.
   const carry = [];
-  if (n.pinned) carry.push('Sematan 📌');
+  if (n.pinned) carry.push('Sematan');
   if (mine) carry.push('Bagian Catatanku');
   const feedTags = new Set(n.feed?.tags || []);
   const myTags = n.tags.filter((t) => !feedTags.has(t) && !(it.tags || []).includes(t) && t !== FEED_TAG);
@@ -369,9 +369,9 @@ async function showRevisionPreview(n) {
   if (n.feed) {
     const titleLost = n.title !== n.feed.title ? `<div class="dsec"><b>✎ Judul</b><p>${wordDiffHtml(n.feed.title, n.title)}</p></div>` : '';
     const d = sectionDiffHtml(n.feed.body, myRest);
-    if (titleLost || d) out.push(sec('⚠️ Editanmu yang akan hilang', `<p class="hint">Hijau = yang kamu tambahkan/ubah, merah = isi feed yang kamu hapus. Pindahkan ke bagian Catatanku dulu bila ingin disimpan.</p>${titleLost}${d || ''}`, 'warn'));
+    if (titleLost || d) out.push(sec('Editanmu yang akan hilang', `<p class="hint">Hijau = yang kamu tambahkan/ubah, merah = isi feed yang kamu hapus. Pindahkan ke bagian Catatanku dulu bila ingin disimpan.</p>${titleLost}${d || ''}`, 'warn'));
   } else {
-    out.push(sec('⚠️ Editanmu', '<p class="hint">Editan teks di luar bagian Catatanku akan diganti isi revisi. Lihat bagian merah di atas.</p>', 'warn'));
+    out.push(sec('Editanmu', '<p class="hint">Editan teks di luar bagian Catatanku akan diganti isi revisi. Lihat bagian merah di atas.</p>', 'warn'));
   }
 
   const wrap = document.createElement('div');
@@ -499,7 +499,7 @@ async function checkFeed({ manual = false } = {}) {
       if (revised) parts.push(`${revised} catatan diperbarui`);
       if (pending) parts.push(`${pending} revisi menunggu persetujuanmu`);
       if (retry) parts.push(`${retry} ditunda karena gambar gagal diunduh`);
-      toast(`✨ Auto updates: ${parts.join(', ')}`, 4000);
+      toast(`Auto updates: ${parts.join(', ')}`, 4000);
       scheduleSync();
       if (!location.hash || location.hash === '#/') renderHome();
     } else if (manual) toast('Belum ada auto updates baru');
@@ -519,12 +519,12 @@ async function feedSectionHtml() {
   const token = await getGhToken();
   const rutinOn = state.taxonomy?.rutinAktif !== false;
   return `<section>
-    <h4>✨ Auto updates</h4>
+    <h4>Auto updates</h4>
     <p>Sekali sehari (sekitar pukul 21.00 WIB, selama laptop menyala) AI merangkum satu topik dari guideline, buku ajar, atau jurnal tepercaya, lengkap dengan sumber, guideline terkait, dan gambar atau ilustrasi yang relevan (mis. contoh EKG). Rangkuman itu otomatis masuk ke catatanmu (tag <b>#${FEED_TAG}</b>) saat aplikasi dibuka dan ada internet.</p>
     <label class="switch-row"><input type="checkbox" id="feed-rutin" ${rutinOn ? 'checked' : ''} ${token ? '' : 'disabled'}> Rutin harian menulis catatan baru</label>
     <p class="hint">Saat dimatikan, rutin tidak menulis catatan giliran stase, tetapi permintaan catatan yang kamu kirim dari tab AI tetap dikerjakan.</p>
     <label class="switch-row"><input type="checkbox" id="feed-on" ${enabled ? 'checked' : ''}> Terima auto updates di perangkat ini</label>
-    ${token ? '' : '<p class="hint">⚠️ Feed ada di repo privat: isi token di Koneksi GitHub (tab AI) agar auto updates bisa diambil dan rutin bisa dinyalakan/dimatikan.</p>'}
+    ${token ? '' : '<p class="hint">Feed ada di repo privat: isi token di Koneksi GitHub (tab AI) agar auto updates bisa diambil dan rutin bisa dinyalakan/dimatikan.</p>'}
     <p class="hint">${count} catatan auto updates · terakhir diperiksa ${checked ? fmtDate(checked) + ' ' + new Date(checked).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'belum pernah'}</p>
     <div class="row"><button class="btn ghost" id="feed-check">Periksa sekarang</button></div>
   </section>`;

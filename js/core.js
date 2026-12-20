@@ -2,8 +2,9 @@
 import { db } from './db.js';
 import { SearchIndex, normalize } from './search.js';
 import { migrateFeedTag } from './feed.js';
+import { icon } from './icons.js';
 
-const APP_VERSION = '0.33.0';
+const APP_VERSION = '0.34.0';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },
@@ -21,6 +22,15 @@ const BUILTIN_TYPES = structuredClone(TYPES);
 const DEFAULT_STASE = [...STASE];
 // Giliran rutin AI sebelum bisa diatur (lihat feed/PANDUAN-RUTIN.md).
 const DEFAULT_RUTIN = ['IPD', 'Bedah', 'Anak', 'Obgyn', 'Saraf', 'Jiwa', 'Kulit', 'Mata', 'THT', 'Anestesi', 'Kardiologi', 'Pulmonologi', 'Radiologi', 'Forensik', 'IKM'];
+
+// Ikon jenis catatan: jenis bawaan memakai ikon garis; jenis buatan pengguna (atau bawaan yang ikonnya
+// diganti di tab AI) tetap memakai emoji pilihannya.
+const TYPE_SVG = { kasus: 'stethoscope', topik: 'library', obat: 'pill', prosedur: 'scissors', bebas: 'edit' };
+function typeIcon(key, cls = '') {
+  const t = TYPES[key] || TYPES.bebas;
+  if (TYPE_SVG[key] && t.icon === BUILTIN_TYPES[key]?.icon) return icon(TYPE_SVG[key], cls);
+  return `<span class="emo ${cls}" aria-hidden="true">${t.icon}</span>`;
+}
 
 function defaultTaxonomy() {
   return {
@@ -132,7 +142,7 @@ function indexNote(note) {
   });
 }
 
-const KIND_ICON = { image: '🖼️', video: '🎬', audio: '🎙️', doc: '📄' };
+const KIND_ICON = { image: icon('image'), video: icon('video'), audio: icon('mic'), doc: icon('filetext') };
 
 // Gambar di dalam teks catatan ditulis sebagai ![keterangan](img:<id lampiran>) pada barisnya sendiri.
 const IMG_LINE = /^\s*!\[([^\]]*)\]\(img:([\w-]+)\)\s*$/;
@@ -203,6 +213,7 @@ export {
   state,
   toast,
   touch,
+  typeIcon,
   uid,
   view,
   visibleTypes,

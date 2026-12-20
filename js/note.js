@@ -1,7 +1,7 @@
 // Detail catatan: daftar isi, rujukan, lipat bagian, mode Baca/Ubah, gambar di teks, catatan terkait.
 import { db } from './db.js';
 import { icon } from './icons.js';
-import { $, TYPES, currentMedia, esc, fmtDate, indexNote, inlineImageIds, objUrl, releaseUrls, state, toast, touch, uid, view } from './core.js';
+import { $, TYPES, currentMedia, esc, fmtDate, indexNote, inlineImageIds, objUrl, releaseUrls, state, toast, touch, typeIcon, uid, view } from './core.js';
 import { decoratePaham, headingKey, headingOf, highlight, intiHtml, judulEYD, loadFolds, renderBody, saveFolds } from './render.js';
 import { docFigure, termsForQuery } from './docviewer.js';
 import { annotatedImage } from './annot.js';
@@ -23,7 +23,7 @@ async function renderNote(id) {
   view().innerHTML = `
     <div class="topbar">
       <a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a>
-      <span class="grow crumb">${t.icon} ${esc(n.title ? judulEYD(n.title) : '(tanpa judul)')}</span>
+      <span class="grow crumb">${esc(n.title ? judulEYD(n.title) : '(tanpa judul)')}</span>
       <button class="iconbtn" id="tutupbtn" aria-label="Mode tutup jawaban" aria-pressed="false" title="Tutup jawaban: isi disamarkan, ketuk untuk membuka">${icon('eyeoff')}</button>
       <button class="iconbtn" id="foldall" aria-label="Lipat semua bagian" title="Lipat / buka semua bagian">${icon('collapse')}</button>
       <button class="iconbtn pinbtn ${n.pinned ? 'on' : ''}" id="pin" aria-label="Sematkan di atas daftar" aria-pressed="${!!n.pinned}" title="Sematkan">${icon('pin')}</button>
@@ -37,24 +37,20 @@ async function renderNote(id) {
     </div>
     <article class="note">
       <header class="note-head">
-      <div class="page-icon" aria-hidden="true">${t.icon}</div>
-      <div class="note-head-isi">
-      ${n.stase ? `<span class="stase-pil">${esc(n.stase)} · ${t.label}</span>` : ''}
-      <h1>${highlight(n.title ? judulEYD(n.title) : '(tanpa judul)', terms)}</h1>
-      <dl class="props">
-        <div><dt>Jenis</dt><dd><span class="badge t-${n.type}">${t.label}</span></dd></div>
-        ${n.stase ? `<div><dt>Stase</dt><dd>${esc(n.stase)}</dd></div>` : ''}
-        ${n.tags.length ? `<div><dt>Tag</dt><dd class="tags">${n.tags.map((x) => `<a class="tag" href="#/cari/${encodeURIComponent(x)}">#${esc(x)}</a>`).join('')}</dd></div>` : ''}
-        <div><dt>Diubah</dt><dd>${fmtDate(n.updated)} <span class="muted">· dibuat ${fmtDate(n.created)}</span></dd></div>
-      </dl>
-      </div>
+        <div class="nh-badges">
+          <span class="badge t-${n.type}">${typeIcon(n.type)} ${esc(t.label)}</span>
+          ${n.stase ? `<span class="badge">${esc(n.stase)}</span>` : ''}
+        </div>
+        <h1>${highlight(n.title ? judulEYD(n.title) : '(tanpa judul)', terms)}</h1>
+        ${n.tags.length ? `<div class="nh-tags">${n.tags.map((x) => `<a class="tag" href="#/cari/${encodeURIComponent(x)}">#${esc(x)}</a>`).join('')}</div>` : ''}
+        <p class="nh-date">Diubah ${fmtDate(n.updated)}, dibuat ${fmtDate(n.created)}</p>
       </header>
-      ${n.id.startsWith('ilmu-') ? '<p class="fresh-note">✨ Dirangkum otomatis oleh Claude dari sumber di kartu Rujukan. Cocokkan dengan sumber aslinya sebelum dipakai untuk pasien.</p>' : ''}
+      ${n.id.startsWith('ilmu-') ? `<p class="fresh-note">${icon('sparkles')} Dirangkum otomatis oleh Claude dari sumber di kartu Rujukan. Cocokkan dengan sumber aslinya sebelum dipakai untuk pasien.</p>` : ''}
       ${revisionBannerHtml(n)}
       ${intiHtml(n, terms)}
       <nav class="bab-chips hidden" id="bab-chips" aria-label="Lompat ke bagian"></nav>
       <div class="paham-bar hidden" id="paham-bar"><span></span><div class="batang" aria-hidden="true"><i></i></div></div>
-      <button type="button" class="saklar" id="saklar" aria-pressed="false">${icon('eyeoff')}<span class="grow">Mode tutup jawaban</span><span class="pil">MATI</span></button>
+      <button type="button" class="saklar" id="saklar" aria-pressed="false">${icon('eyeoff')}<span class="grow">Mode tutup jawaban<small>Isi disamarkan, ketuk untuk membuka</small></span><span class="pil" aria-hidden="true"></span></button>
       <nav class="toc-card hidden" id="toc-inline" aria-label="Daftar isi"></nav>
       <section class="ref-card hidden" id="refs" aria-labelledby="refs-title"></section>
       <div class="body">${renderBody(n.body, terms, n.type, folds)}</div>
@@ -124,7 +120,7 @@ async function renderNote(id) {
     el.className = 'm-' + m.kind;
     if (m.kind === 'image') { el.innerHTML = cap; el.prepend(annotatedImage(url, m, m.caption, n)); }
     else if (m.kind === 'video') el.innerHTML = `<video src="${url}" controls playsinline preload="metadata"></video>${cap}`;
-    else el.innerHTML = `<div class="audio-row"><span>🎙️</span><audio src="${url}" controls preload="metadata"></audio></div>${cap}`;
+    else el.innerHTML = `<div class="audio-row">${icon('mic')}<audio src="${url}" controls preload="metadata"></audio></div>${cap}`;
     gallery.appendChild(el);
   }
 }
@@ -137,7 +133,7 @@ function bindTutup() {
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));
     const sk = $('#saklar');
-    if (sk) { sk.setAttribute('aria-pressed', String(on)); sk.querySelector('.pil').textContent = on ? 'NYALA' : 'MATI'; }
+    if (sk) { sk.setAttribute('aria-pressed', String(on)); }
   };
   const sk = $('#saklar');
   if (sk) sk.onclick = () => btn.click();
@@ -576,7 +572,7 @@ function cropImage(blob, title = 'Pilih bagian gambar') {
     const ov = document.createElement('div');
     ov.className = 'cropper';
     ov.innerHTML = `
-      <div class="topbar"><button class="iconbtn" data-act="cancel" aria-label="Batal">✕</button><span class="grow title">${esc(title)}</span><button class="btn small" data-act="ok">Simpan</button></div>
+      <div class="topbar"><button class="iconbtn" data-act="cancel" aria-label="Batal">${icon('x')}</button><span class="grow title">${esc(title)}</span><button class="btn small" data-act="ok">Simpan</button></div>
       <p class="hint">Seret di gambar untuk memilih bagian yang ingin disimpan.</p>
       <div class="crop-stage"><img src="${url}" alt="" draggable="false"><div class="crop-box"></div></div>
       <div class="row"><button type="button" class="btn small ghost" data-act="all">Seluruh halaman</button></div>`;
@@ -630,7 +626,7 @@ function pickImages(items, title) {
     const ov = document.createElement('div');
     ov.className = 'cropper';
     ov.innerHTML = `
-      <div class="topbar"><button class="iconbtn" data-act="cancel" aria-label="Batal">✕</button><span class="grow title">${esc(title)}</span><button class="btn small" data-act="ok">Simpan</button></div>
+      <div class="topbar"><button class="iconbtn" data-act="cancel" aria-label="Batal">${icon('x')}</button><span class="grow title">${esc(title)}</span><button class="btn small" data-act="ok">Simpan</button></div>
       <div class="row"><span class="hint grow">Ketuk gambar untuk memilih.</span><button type="button" class="btn small ghost" data-act="all">Pilih semua</button></div>
       <div class="img-pick">${items.map((it, i) => `<button type="button" class="pick-img" data-i="${i}"><img src="${urls[i]}" alt="${esc(it.name)}"><span class="check">✓</span></button>`).join('')}</div>`;
     document.body.appendChild(ov);
@@ -666,7 +662,7 @@ function relatedHtml(n) {
   });
   scored.sort((a, b) => b[1] - a[1] || b[0].updated - a[0].updated);
   if (!scored.length) return '';
-  return `<h4 class="section">Catatan Terkait</h4><div class="related">${scored.slice(0, 6).map(([o]) => `<a href="#/catatan/${o.id}">${TYPES[o.type]?.icon || ''} ${esc(o.title)}</a>`).join('')}</div>`;
+  return `<h4 class="section">Catatan terkait</h4><div class="related">${scored.slice(0, 6).map(([o]) => `<a href="#/catatan/${o.id}">${typeIcon(o.type)} ${esc(o.title)}</a>`).join('')}</div>`;
 }
 export {
   bindModeBar,
