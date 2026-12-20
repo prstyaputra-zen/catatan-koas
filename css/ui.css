@@ -437,3 +437,89 @@ main { padding-bottom: calc(var(--below) + 120px); }
 .ekg-ai-list li.penting { color: var(--ch-alarm); }
 .ekg-err { color: var(--danger); font-size: 14px; white-space: pre-wrap; }
 .ekg-kes { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; outline: 0; }
+
+/* ---------- Alat klinis IGD (0.31): gas darah, skor, elektrolit, ginjal, drip ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.calc .unit i:empty { display: none; }
+.kc-h { margin: 6px 0 -2px; font-size: 15px; font-weight: 700; color: var(--text); }
+.kc-h small { font-weight: 500; color: var(--muted); }
+.kc-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.kc-examples .chip { height: 40px; }
+.warn-line { display: flex; gap: 8px; align-items: flex-start; }
+.warn-line .ic, .kc-flag .ic { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--ch-alarm); }
+
+/* Ringkasan bergaya layar monitor: angka utama + warna kanal sesuai tingkat bahaya (selalu disertai teks). */
+.kc-monitor, .kc-result {
+  --tone: #9FB3AF;
+  color: #D5E3E0; border-radius: var(--r-card); border-left: 4px solid var(--tone);
+  background:
+    linear-gradient(rgba(74, 222, 128, .05) 1px, transparent 1px) 0 0 / 100% 10px,
+    linear-gradient(90deg, rgba(74, 222, 128, .05) 1px, transparent 1px) 0 0 / 10px 100%,
+    var(--monitor);
+}
+[data-tone="ok"] { --tone: #4ADE80; }
+[data-tone="warn"] { --tone: #FBBF24; }
+[data-tone="high"] { --tone: #F87171; }
+.kc-monitor { padding: 12px 16px 14px; }
+.kc-mon-row { display: flex; align-items: baseline; gap: 10px; }
+.kc-mon-label { font-size: 13.5px; font-weight: 700; color: #9DB3AE; }
+.kc-mon-big { font-size: 40px; line-height: 1; font-weight: 800; color: var(--tone); font-variant-numeric: tabular-nums; }
+.kc-mon-status { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--tone); }
+.kc-mon-sum { margin: 8px 0 0; font-size: 16px; font-weight: 700; line-height: 1.35; color: #F1F7F5; }
+.kc-flag { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--r-ctl); background: color-mix(in srgb, var(--ch-alarm) 9%, transparent); font-size: 14.5px; }
+
+.kc-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; counter-reset: kc; }
+.ekg-card, .kc-card { box-sizing: border-box; }
+.kc-card { padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
+.kc-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 16px; }
+.kc-steps .kc-card h3::before {
+  counter-increment: kc; content: counter(kc); display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px;
+  background: var(--surface-2); color: var(--muted); font-size: 13px;
+}
+.kc-card p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
+.kc-card.is-bad { border-color: color-mix(in srgb, var(--ch-alarm) 45%, var(--line)); }
+.kc-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 2px 8px; border-radius: 99px; font-size: 12.5px; font-weight: 700; }
+.kc-badge .ic { width: 14px; height: 14px; }
+.kc-badge.good { background: color-mix(in srgb, var(--ch-ecg) 12%, transparent); color: var(--ch-ecg); }
+.kc-badge.bad { background: color-mix(in srgb, var(--ch-alarm) 12%, transparent); color: var(--ch-alarm); }
+
+/* Skor: tiap pilihan satu baris penuh (target sentuh besar), poin di kanan. */
+.kc-head { margin: 4px 0 12px; }
+.kc-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+.kc-head p { margin: 4px 0 0; color: var(--muted); }
+.kc-form { display: flex; flex-direction: column; gap: 12px; }
+.kc-q { margin: 0; padding: 0; border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.kc-q legend { float: left; width: 100%; padding: 12px 16px 6px; font-weight: 700; font-size: 15px; }
+.kc-opt {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px; border-top: 1px solid var(--line);
+  font-size: 15.5px; cursor: pointer; -webkit-tap-highlight-color: transparent; clear: both;
+}
+.kc-opt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ch-tools); }
+.kc-opt b { flex: none; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.kc-opt:hover { background: var(--hover); }
+.kc-opt:has(input:checked) { background: color-mix(in srgb, var(--ch-tools) 10%, var(--surface)); }
+.kc-opt:has(input:checked) b { color: var(--ch-tools); }
+.kc-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kc-chk { border: 0; border-radius: var(--r-card); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+
+.kc-result {
+  position: sticky; bottom: calc(var(--below) + 8px); z-index: 6; display: flex; align-items: center; gap: 14px;
+  margin: 14px 0 8px; padding: 12px 16px; box-shadow: var(--float);
+}
+.kc-res-num { flex: none; min-width: 48px; font-size: 40px; line-height: 1; font-weight: 800; color: var(--tone); font-variant-numeric: tabular-nums; text-align: center; }
+.kc-res-num small { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 700; color: #9DB3AE; }
+.kc-res-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kc-res-txt b { font-size: 16px; color: #F1F7F5; }
+.kc-res-txt span { font-size: 14px; line-height: 1.4; color: #C3D3CF; }
+.kc-note { margin: 4px 2px 0; font-size: 14px; color: var(--muted); }
+
+.kc-seg { display: flex; gap: 4px; margin: 4px 0 14px; padding: 4px; border-radius: 12px; background: var(--surface-2); overflow-x: auto; scrollbar-width: none; }
+.kc-seg::-webkit-scrollbar { display: none; }
+.kc-seg a { flex: 1 0 auto; display: grid; place-items: center; min-height: 40px; padding: 0 12px; border-radius: 9px; font-size: 14px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.kc-seg a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(19, 35, 33, .12); }
+.kc-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.kc-table th { padding: 6px 0; text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); }
+.kc-table td { padding: 7px 0; border-top: 1px solid var(--line); }
+.kc-opt .grow { flex: 1; min-width: 0; }
+/* Halaman Alat: gelembung Tanya catatan tidak relevan dan menutupi hasil yang menempel di bawah. */
+body[data-view="alat"] .tq-fab { display: none; }

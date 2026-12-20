@@ -1,4 +1,4 @@
-// Alat: kalkulator klinis (IMT, puyer, cairan).
+// Alat: daftar alat dan kalkulator klinis (IMT, puyer, cairan). Alat IGD ada di klinik.js.
 import { BMI_SYSTEMS, FLUID_CAP_DAY, PUYER_DRUGS, bmiSummaryText, brocaStatus, computeBmi, computeFluid, computePuyer, fluidSummaryText, fmtKg, fmtNum, fmtTablets, parseNum, puyerRecipe, puyerSummaryText } from './tools.js';
 import { icon } from './icons.js';
 import { $, esc, releaseUrls, state, toast, view } from './core.js';
@@ -9,6 +9,22 @@ import { $, esc, releaseUrls, state, toast, view } from './core.js';
 const TOOL_GROUPS = [
   { title: 'Interpretasi', items: [
     { href: '#/alat/ekg', ic: 'heartpulse', ch: 'ecg', label: 'Pembaca EKG 12 sadapan', sub: 'Foto, luruskan, kaliper digital, baca sistematis, draf AI' },
+    { href: '#/alat/agd', ic: 'flask', label: 'Analisis gas darah', sub: 'Gangguan primer, kompensasi, anion gap, rasio delta, P/F' },
+  ] },
+  { title: 'Skor klinis', items: [
+    { href: '#/alat/skor/gcs', ic: 'brain', label: 'GCS', sub: 'Tingkat kesadaran: mata, verbal, motorik' },
+    { href: '#/alat/skor/qsofa', ic: 'siren', label: 'qSOFA', sub: 'Risiko luaran buruk pada curiga infeksi' },
+    { href: '#/alat/skor/curb65', ic: 'wind', label: 'CURB-65', sub: 'Keparahan pneumonia komunitas' },
+    { href: '#/alat/skor/wellspe', ic: 'activity', label: 'Wells emboli paru', sub: 'Probabilitas klinis EP, D-dimer atau CTPA' },
+    { href: '#/alat/skor/heart', ic: 'heartpulse', label: 'HEART', sub: 'Nyeri dada curiga SKA tanpa STEMI' },
+    { href: '#/alat/skor/cha2ds2va', ic: 'zap', label: 'CHA₂DS₂-VA', sub: 'Risiko stroke pada fibrilasi atrium (ESC 2024)' },
+    { href: '#/alat/skor/apgar', ic: 'baby', label: 'APGAR', sub: 'Bayi baru lahir menit 1 dan 5' },
+    { href: '#/alat/skor/centor', ic: 'thermometer', label: 'Centor (McIsaac)', sub: 'Faringitis streptokokus grup A' },
+  ] },
+  { title: 'Kalkulator IGD', items: [
+    { href: '#/alat/drip', ic: 'syringe', label: 'Dosis drip', sub: 'Vasopresor dan inotropik: mcg/kg/menit ⇄ mL/jam' },
+    { href: '#/alat/elektrolit', ic: 'testtube', label: 'Elektrolit', sub: 'Koreksi natrium, defisit air, Na-glukosa, kalsium' },
+    { href: '#/alat/ginjal', ic: 'filter', label: 'Fungsi ginjal', sub: 'eGFR CKD-EPI 2021, Cockcroft-Gault, Schwartz' },
   ] },
   { title: 'Kalkulator', items: [
     { href: '#/alat/bmi', ic: 'scale', label: 'IMT / BMI', sub: 'Asia-Pasifik, WHO, Kemenkes, BB ideal, obesitas sentral' },
@@ -302,6 +318,9 @@ function round1Next(max) {
   return Math.round((max + 0.1) * 10) / 10;
 }
 export {
+  bindCalcActions,
+  calcActionsHtml,
+  unitInput,
   renderBmi,
   renderFluid,
   renderPuyer,

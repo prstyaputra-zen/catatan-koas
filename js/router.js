@@ -11,12 +11,16 @@ import { renderJaga } from './jaga.js';
 import { renderTutor } from './tutor.js';
 import { renderBmi, renderFluid, renderPuyer, renderTools } from './alat.js';
 import { renderEkg } from './ekg.js';
+import { renderAbg, renderDrip, renderElektrolit, renderGinjal, renderSkor } from './klinik.js';
 import { renderQuick, renderQuickInbox } from './quick.js';
 import { renderSettings } from './settings.js';
 import { renderAi, renderTaxonomy } from './ai.js';
 import { openTanya } from './tanyaui.js';
 
 // ---------- Router ----------
+
+// #/alat/<alat>/<sub>: sub dipakai skor (#/alat/skor/gcs) dan elektrolit (#/alat/elektrolit/hipo).
+const ALAT = { bmi: renderBmi, puyer: renderPuyer, cairan: renderFluid, ekg: renderEkg, agd: renderAbg, skor: renderSkor, elektrolit: renderElektrolit, ginjal: renderGinjal, drip: renderDrip };
 
 async function route() {
   const inEditor = location.hash.startsWith('#/ubah') || location.hash.startsWith('#/baru/') || location.hash === '#/cepat/baru';
@@ -25,7 +29,7 @@ async function route() {
     if (state.editor.dirty && $('#e-body')) await saveEditor(false);
     state.editor = null;
   }
-  const [page, arg] = (location.hash.slice(2) || '').split('/');
+  const [page, arg, sub] = (location.hash.slice(2) || '').split('/');
   document.body.dataset.view = page || 'home';
   setNav(page, arg);
   window.scrollTo(0, 0);
@@ -34,7 +38,7 @@ async function route() {
     case 'baru': return arg ? renderEditor(null, arg) : renderNewPicker();
     case 'cepat': return arg === 'baru' ? renderEditor(null, 'bebas', true) : arg ? renderQuick(arg) : renderQuickInbox();
     case 'tempel': return renderPaste(arg);
-    case 'alat': return arg === 'bmi' ? renderBmi() : arg === 'puyer' ? renderPuyer() : arg === 'cairan' ? renderFluid() : arg === 'ekg' ? renderEkg() : renderTools();
+    case 'alat': return (ALAT[arg] || renderTools)(sub);
     case 'ubah': return renderEditor(arg);
     case 'pengaturan': return renderSettings();
     case 'kuis': return renderKuis(arg === 'baru');
