@@ -34,22 +34,53 @@ function hitungBeruntun() {
   return n;
 }
 
-function harianBannerHtml() {
-  if (state.query.trim() || ![...state.notes.values()].some((n) => !n.quick)) return '';
+// Satu kompleks PQRST selebar 80 unit; diulang untuk garis monitor.
+const BEAT = 'h14 c3 -5 7 -5 10 0 h6 l2 3 l4 -22 l4 28 l3 -9 h9 c4 -8 10 -8 14 0 h14';
+// 13 kompleks (1040 unit): cukup untuk layar lebar; svg memotong sisanya tanpa merenggangkan garis.
+const TRACE = `M0 26 ${Array(13).fill(BEAT).join(' ')}`;
+const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const tanggalPanjang = (d = new Date()) => `${HARI_ID[d.getDay()]}, ${d.getDate()} ${BULAN_ID[d.getMonth()]}`;
+
+// Kartu "monitor": beruntun latihan dibaca seperti angka tanda vital, plus dua latihan hari ini.
+function monitorHtml() {
   const hariIni = loadLatihan()[tglLokal()] || {};
   const streak = hitungBeruntun();
   const { kartu } = sesiKuis();
-  const selesai = hariIni.kuis || hariIni.jaga;
-  const item = (done, href, ic, label, sub) => `<a class="harian-item ${done ? 'done' : ''}" href="${href}"><span class="hi-ic" aria-hidden="true">${done ? '✓' : ic}</span><span class="grow"><b>${label}</b><small>${sub}</small></span>${icon('chevron')}</a>`;
-  return `<section class="harian" aria-label="Latihan harian">
-    <div class="harian-head">
-      <span class="harian-api ${streak ? 'on' : ''}" title="Hari beruntun">🔥 ${streak}</span>
-      <span class="grow"><b>${selesai ? 'Latihan hari ini beres' : 'Latihan hari ini'}</b><small>${streak ? `${streak} hari beruntun${selesai ? '' : '. Jangan putus hari ini!'}` : 'Mulai beruntunmu hari ini'}</small></span>
-      <a class="harian-bell" href="#/pengingat" aria-label="Atur pengingat harian" title="Pengingat">🔔</a>
+  const selesai = !!(hariIni.kuis || hariIni.jaga);
+  const item = (done, href, ic, label, sub) => `<a class="harian-item ${done ? 'done' : ''}" href="${href}"><span class="hi-ic" aria-hidden="true">${icon(done ? 'check' : ic)}</span><span class="grow"><b>${label}</b><small>${done ? 'Selesai hari ini' : sub}</small></span>${icon('chevron')}</a>`;
+  return `<section class="harian monitor ${selesai ? 'beres' : ''}" aria-label="Latihan harian">
+    <div class="mon-screen">
+      <div class="mon-top"><span>${tanggalPanjang()}</span><a class="mon-bell" href="#/pengingat" aria-label="Atur pengingat harian" title="Pengingat">${icon('bell')}</a></div>
+      <svg class="mon-trace" viewBox="0 0 1040 40" preserveAspectRatio="xMinYMid slice" aria-hidden="true" focusable="false"><path d="${TRACE}" pathLength="1"/></svg>
+      <div class="mon-read">
+        <span class="mon-val">${streak}</span>
+        <span class="mon-unit">hari<br>beruntun</span>
+        <span class="mon-status">${selesai ? 'Latihan hari ini beres' : streak ? 'Belum latihan hari ini. Jangan putus!' : 'Mulai beruntunmu hari ini'}</span>
+      </div>
     </div>
-    ${item(hariIni.kuis, '#/kuis/baru', '🃏', 'Kuis 1 menit', kartu.length ? `${kartu.length} soal dari catatanmu` : 'Soal dari catatanmu')}
-    ${item(hariIni.jaga, '#/jaga', '🚑', 'Jaga IGD', 'Satu pasien, kamu yang memutuskan · ±3 menit')}
+    ${item(hariIni.kuis, '#/kuis/baru', 'quiz', 'Kuis 1 menit', kartu.length ? `${kartu.length} soal dari catatanmu` : 'Soal dari catatanmu')}
+    ${item(hariIni.jaga, '#/jaga', 'siren', 'Jaga IGD', 'Satu pasien, kamu yang memutuskan, ±3 menit')}
   </section>`;
+}
+
+function harianBannerHtml() {
+  if (state.query.trim() || ![...state.notes.values()].some((n) => !n.quick)) return '';
+  return monitorHtml();
+}
+
+// Halaman tab Latihan: monitor harian, Mode Tutor dari catatan terbaru, pengingat.
+function renderLatihan() {
+  releaseUrls();
+  const notes = [...state.notes.values()].filter((n) => !n.quick).sort((a, b) => b.updated - a.updated);
+  const row = (href, ic, ch, label, sub) => `<a class="glist-row" href="${href}"><span class="tile ch-${ch}" aria-hidden="true">${icon(ic)}</span><span class="grow"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span>${icon('chevron')}</a>`;
+  view().innerHTML = `
+    <header class="page-head"><h1>Latihan</h1><p>Lima menit sehari dari catatanmu sendiri.</p></header>
+    ${notes.length ? monitorHtml() : '<div class="empty small"><p>Tulis atau muat beberapa catatan dulu. Kuis, Jaga IGD, dan Tutor dibuat dari catatanmu.</p><a class="btn" href="#/baru">Tulis catatan</a></div>'}
+    ${notes.length ? `<h2 class="glist-h">Belajar dengan dr. Tara</h2>
+    <div class="glist">${notes.slice(0, 4).map((n) => row(`#/tutor/${n.id}`, 'tutor', 'train', esc(n.title || 'Tanpa judul'), 'Mode Tutor: slide, penjelasan, kuis per slide')).join('')}</div>` : ''}
+    <h2 class="glist-h">Pengaturan</h2>
+    <div class="glist">${row('#/pengingat', 'bell', 'train', 'Pengingat harian', 'Notifikasi atau alarm kalender saat belum latihan')}</div>`;
 }
 
 // ----- Pengingat -----
@@ -98,7 +129,7 @@ async function renderPengingat() {
   const izin = 'Notification' in window ? Notification.permission : 'unsupported';
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   view().innerHTML = `
-    <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">🔔 Pengingat harian</span></div>
+    <div class="topbar"><a href="#/latihan" class="iconbtn" aria-label="Kembali ke Latihan" title="Kembali">${icon('back')}</a><span class="grow title">Pengingat harian</span></div>
     <div class="settings pengingat">
       <section>
         <h3>Jam pengingat</h3>
@@ -148,6 +179,7 @@ async function renderPengingat() {
   };
 }
 export {
+  renderLatihan,
   harianBannerHtml,
   hitungBeruntun,
   renderPengingat,

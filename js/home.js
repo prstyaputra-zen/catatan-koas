@@ -30,7 +30,7 @@ function renderHome() {
       </div>
     </div>
     <div id="results" class="results"></div>
-    <a href="#/cepat/baru" class="fab quick-fab" aria-label="Catatan cepat" title="Catatan cepat">⚡</a>
+    <a href="#/cepat/baru" class="fab quick-fab" aria-label="Catatan cepat" title="Catatan cepat">${icon('zap')}</a>
     <a href="#/baru" class="fab" aria-label="Catatan baru" title="Catatan baru">${icon('plus')}</a>`;
   const q = $('#q');
   let t;

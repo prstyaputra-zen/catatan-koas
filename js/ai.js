@@ -101,7 +101,7 @@ async function renderAi() {
   const targetOpts = `<option value="">📄 Jadikan catatan baru</option><optgroup label="Tambahkan ke catatan Auto updates">`
     + feedNotes.map((n) => `<option value="${esc(n.id.slice(5))}">${esc(n.title.slice(0, 70))}</option>`).join('') + '</optgroup>';
   view().innerHTML = `
-    <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">✨ AI</span></div>
+    <header class="page-head"><h1>AI</h1><p>Tanya jawab dari catatanmu, permintaan catatan baru, dan Auto updates.</p></header>
     <div class="settings ai-tab">
       <section>
         <h4>Tanya AI</h4>

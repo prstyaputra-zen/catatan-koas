@@ -1,11 +1,12 @@
 // Router: memilih tampilan dari alamat (#/...).
 import { $, state } from './core.js';
 import { renderHome } from './home.js';
+import { setNav } from './shell.js';
 import { renderNote } from './note.js';
 import { renderEditor, renderNewPicker, saveEditor } from './editor.js';
 import { renderPaste } from './tempel.js';
 import { renderKuis } from './kuis.js';
-import { renderPengingat } from './latihan.js';
+import { renderLatihan, renderPengingat } from './latihan.js';
 import { renderJaga } from './jaga.js';
 import { renderTutor } from './tutor.js';
 import { renderBmi, renderFluid, renderPuyer, renderTools } from './alat.js';
@@ -25,6 +26,7 @@ async function route() {
   }
   const [page, arg] = (location.hash.slice(2) || '').split('/');
   document.body.dataset.view = page || 'home';
+  setNav(page, arg);
   window.scrollTo(0, 0);
   switch (page) {
     case 'catatan': return renderNote(arg);
@@ -38,6 +40,7 @@ async function route() {
     case 'jaga': return renderJaga();
     case 'tutor': return renderTutor(arg);
     case 'pengingat': return renderPengingat();
+    case 'latihan': return renderLatihan();
     case 'ai': return arg === 'jenis-stase' ? renderTaxonomy() : arg === 'tanya' ? (history.replaceState(null, '', '#/ai'), openTanya(), renderAi()) : renderAi();
     case 'cari':
       state.query = decodeURIComponent(arg || '');

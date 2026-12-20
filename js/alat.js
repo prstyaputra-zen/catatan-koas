@@ -5,15 +5,21 @@ import { $, esc, releaseUrls, state, toast, view } from './core.js';
 
 // ---------- Alat: kalkulator klinis ----------
 
+// Daftar alat dikelompokkan per kegunaan. Tambah alat baru cukup di sini dan di router.
+const TOOL_GROUPS = [
+  { title: 'Kalkulator', items: [
+    { href: '#/alat/bmi', ic: 'scale', label: 'IMT / BMI', sub: 'Asia-Pasifik, WHO, Kemenkes, BB ideal, obesitas sentral' },
+    { href: '#/alat/puyer', ic: 'pill', label: 'Dosis puyer', sub: 'Racikan anak per BB, jumlah tablet, resep d.t.d.' },
+    { href: '#/alat/cairan', ic: 'droplet', label: 'Cairan Holliday-Segar', sub: 'Rumatan mL/jam, tetesan per menit, defisit dehidrasi' },
+  ] },
+];
+
 function renderTools() {
   releaseUrls();
   view().innerHTML = `
-    <div class="topbar"><a href="#/" class="iconbtn" aria-label="Kembali" title="Kembali">${icon('back')}</a><span class="grow title">Alat</span></div>
-    <div class="picker">
-      <a class="pick" href="#/alat/bmi"><span class="big">⚖️</span><b>Kalkulator IMT / BMI</b><small>Interpretasi Asia-Pasifik, WHO, Kemenkes, BB ideal</small></a>
-      <a class="pick" href="#/alat/puyer"><span class="big">💊</span><b>Dosis puyer</b><small>Racikan anak per BB: mg per bungkus, jumlah tablet, resep d.t.d.</small></a>
-      <a class="pick" href="#/alat/cairan"><span class="big">💧</span><b>Cairan Holliday-Segar</b><small>Rumatan mL/hari & mL/jam, tetesan per menit, defisit dehidrasi</small></a>
-    </div>`;
+    <header class="page-head"><h1>Alat</h1><p>Kalkulator dan alat bantu klinis. Semua jalan tanpa internet.</p></header>
+    ${TOOL_GROUPS.map((g) => `<h2 class="glist-h">${g.title}</h2>
+    <div class="glist">${g.items.map((t) => `<a class="glist-row" href="${t.href}"><span class="tile ch-${t.ch || 'tools'}" aria-hidden="true">${icon(t.ic)}</span><span class="grow"><b>${t.label}</b><small>${t.sub}</small></span>${icon('chevron')}</a>`).join('')}</div>`).join('')}`;
 }
 
 // Tombol salin & jadikan catatan untuk hasil kalkulator.

@@ -257,7 +257,7 @@ function tanyaBubble() {
   b.className = 'tq-fab';
   b.setAttribute('aria-label', 'Tanya AI');
   b.title = 'Tanya AI';
-  b.textContent = '💬';
+  b.innerHTML = icon('chat');
   // Di desktop, menekan tombol tidak boleh menghapus blok teks sebelum sempat dibaca.
   b.addEventListener('mousedown', (e) => e.preventDefault());
   b.addEventListener('click', () => openTanya());

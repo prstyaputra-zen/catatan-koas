@@ -1,9 +1,10 @@
 // Service worker: menyimpan seluruh aplikasi di perangkat agar terbuka tanpa internet.
-const CACHE = 'catatan-koas-v49';
+const CACHE = 'catatan-koas-v50';
 const ASSETS = [
   './',
   'index.html',
   'css/styles.css',
+  'css/ui.css',
   'js/app.js',
   'js/core.js',
   'js/render.js',
@@ -21,6 +22,7 @@ const ASSETS = [
   'js/quick.js',
   'js/settings.js',
   'js/router.js',
+  'js/shell.js',
   'js/feed.js',
   'js/ai.js',
   'js/tanyaui.js',
@@ -39,6 +41,8 @@ const ASSETS = [
   'js/tanya.js',
   'vendor/fonts/kalam-400.woff2',
   'vendor/fonts/kalam-700.woff2',
+  'vendor/fonts/atkinson-next-latin.woff2',
+  'vendor/fonts/atkinson-next-latin-italic.woff2',
   'vendor/pdfjs/pdf.min.mjs',
   'vendor/pdfjs/pdf.worker.min.mjs',
   'vendor/pdfjs/standard_fonts/FoxitDingbats.pfb',

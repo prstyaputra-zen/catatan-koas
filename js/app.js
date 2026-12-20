@@ -9,6 +9,7 @@ import { checkFeed } from './feed.js';
 import { syncTaxonomy, updateAiBadge } from './ai.js';
 import { tanyaBubble } from './tanyaui.js';
 import { runSync, updateSyncBadge } from './syncui.js';
+import { initShell } from './shell.js';
 import { route } from './router.js';
 
 document.addEventListener('keydown', (e) => {
@@ -85,6 +86,7 @@ function showUpdateBanner() {
 }
 
 async function start() {
+  initShell();
   trackKeyboard();
   let authResult = null;
   try {
