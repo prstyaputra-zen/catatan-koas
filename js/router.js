@@ -10,6 +10,7 @@ import { renderLatihan, renderPengingat } from './latihan.js';
 import { renderJaga } from './jaga.js';
 import { renderTutor } from './tutor.js';
 import { renderBmi, renderFluid, renderPuyer, renderTools } from './alat.js';
+import { renderEkg } from './ekg.js';
 import { renderQuick, renderQuickInbox } from './quick.js';
 import { renderSettings } from './settings.js';
 import { renderAi, renderTaxonomy } from './ai.js';
@@ -33,7 +34,7 @@ async function route() {
     case 'baru': return arg ? renderEditor(null, arg) : renderNewPicker();
     case 'cepat': return arg === 'baru' ? renderEditor(null, 'bebas', true) : arg ? renderQuick(arg) : renderQuickInbox();
     case 'tempel': return renderPaste(arg);
-    case 'alat': return arg === 'bmi' ? renderBmi() : arg === 'puyer' ? renderPuyer() : arg === 'cairan' ? renderFluid() : renderTools();
+    case 'alat': return arg === 'bmi' ? renderBmi() : arg === 'puyer' ? renderPuyer() : arg === 'cairan' ? renderFluid() : arg === 'ekg' ? renderEkg() : renderTools();
     case 'ubah': return renderEditor(arg);
     case 'pengaturan': return renderSettings();
     case 'kuis': return renderKuis(arg === 'baru');

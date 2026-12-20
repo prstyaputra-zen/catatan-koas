@@ -7,6 +7,9 @@ import { $, esc, releaseUrls, state, toast, view } from './core.js';
 
 // Daftar alat dikelompokkan per kegunaan. Tambah alat baru cukup di sini dan di router.
 const TOOL_GROUPS = [
+  { title: 'Interpretasi', items: [
+    { href: '#/alat/ekg', ic: 'heartpulse', ch: 'ecg', label: 'Pembaca EKG 12 sadapan', sub: 'Foto, luruskan, kaliper digital, baca sistematis, draf AI' },
+  ] },
   { title: 'Kalkulator', items: [
     { href: '#/alat/bmi', ic: 'scale', label: 'IMT / BMI', sub: 'Asia-Pasifik, WHO, Kemenkes, BB ideal, obesitas sentral' },
     { href: '#/alat/puyer', ic: 'pill', label: 'Dosis puyer', sub: 'Racikan anak per BB, jumlah tablet, resep d.t.d.' },
@@ -17,7 +20,7 @@ const TOOL_GROUPS = [
 function renderTools() {
   releaseUrls();
   view().innerHTML = `
-    <header class="page-head"><h1>Alat</h1><p>Kalkulator dan alat bantu klinis. Semua jalan tanpa internet.</p></header>
+    <header class="page-head"><h1>Alat</h1><p>Kalkulator dan alat bantu klinis. Semua jalan tanpa internet, kecuali draf AI.</p></header>
     ${TOOL_GROUPS.map((g) => `<h2 class="glist-h">${g.title}</h2>
     <div class="glist">${g.items.map((t) => `<a class="glist-row" href="${t.href}"><span class="tile ch-${t.ch || 'tools'}" aria-hidden="true">${icon(t.ic)}</span><span class="grow"><b>${t.label}</b><small>${t.sub}</small></span>${icon('chevron')}</a>`).join('')}</div>`).join('')}`;
 }
