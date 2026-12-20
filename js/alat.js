@@ -27,6 +27,7 @@ const TOOL_GROUPS = [
     { href: '#/alat/skor/centor', ic: 'thermometer', label: 'Centor (McIsaac)', sub: 'Faringitis streptokokus grup A' },
   ] },
   { title: 'Kalkulator IGD', items: [
+    { href: '#/alat/anak', ic: 'baby', label: 'Dosis anak & resusitasi', sub: 'Per kg: resusitasi, kejang, asma/croup, antibiotik, ETT' },
     { href: '#/alat/drip', ic: 'syringe', label: 'Dosis drip', sub: 'Vasopresor dan inotropik: mcg/kg/menit ⇄ mL/jam' },
     { href: '#/alat/elektrolit', ic: 'testtube', label: 'Elektrolit', sub: 'Koreksi natrium, defisit air, Na-glukosa, kalsium' },
     { href: '#/alat/ginjal', ic: 'filter', label: 'Fungsi ginjal', sub: 'eGFR CKD-EPI 2021, Cockcroft-Gault, Schwartz' },

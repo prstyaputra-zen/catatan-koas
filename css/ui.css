@@ -907,3 +907,26 @@ body.tutup .note .body li:has(> ul) { color: transparent; }
 #soap-warn { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 #soap-warn:empty { display: none; }
 .soap-preview pre { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+/* Dosis anak & resusitasi (0.36) */
+.ak-form { padding-bottom: 0; }
+.ak-form .row > .ak-mo { flex: 0 1 84px; }
+#a-sum { margin: 10px 0 12px; }
+.ak-kg { font-size: 15px; font-weight: 700; color: #9DB3AE; }
+.ak-aw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 0; }
+.ak-aw div { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.ak-aw dt { font-size: 12px; color: #9DB3AE; }
+.ak-aw dd { margin: 2px 0 0; font-size: 18px; font-weight: 800; color: #F1F7F5; font-variant-numeric: tabular-nums; }
+.ak-aw-hint { margin: 8px 0 0; font-size: 14px; color: #9DB3AE; }
+.ak-warn { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.ak-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
+.ak-row { padding: 12px 14px; }
+.ak-row + .ak-row { border-top: 1px solid var(--line); }
+.ak-head { display: flex; align-items: baseline; gap: 12px; }
+.ak-name { flex: 1; min-width: 0; font-size: 15.5px; }
+.ak-dose { flex: none; max-width: 55%; text-align: right; font-size: 17px; font-weight: 800; color: var(--ch-tools); font-variant-numeric: tabular-nums; }
+.ak-dose i { font-style: normal; color: var(--muted); font-weight: 400; }
+.ak-meta { margin-top: 3px; font-size: 13.5px; color: var(--muted); }
+.ak-meta .kc-badge { margin-left: 4px; vertical-align: 1px; }
+.ak-note { margin: 5px 0 0; font-size: 14px; line-height: 1.45; }
+@media (max-width: 380px) { .ak-aw { grid-template-columns: repeat(2, 1fr); } }
