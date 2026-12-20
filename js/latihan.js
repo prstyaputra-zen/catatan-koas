@@ -12,7 +12,7 @@ const LATIHAN_KEY = 'ck-latihan';
 const tglLokal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function loadLatihan() { try { return JSON.parse(localStorage.getItem(LATIHAN_KEY) || '{}'); } catch { return {}; } }
 
-// jenis: 'kuis' | 'jaga' | 'ekg'
+// jenis: 'kuis' | 'jaga' | 'ekg' | 'cxr'
 function tandaiLatihan(jenis) {
   const data = loadLatihan();
   const hari = tglLokal();
@@ -47,7 +47,7 @@ function monitorHtml() {
   const hariIni = loadLatihan()[tglLokal()] || {};
   const streak = hitungBeruntun();
   const { kartu } = sesiKuis();
-  const selesai = !!(hariIni.kuis || hariIni.jaga || hariIni.ekg);
+  const selesai = !!(hariIni.kuis || hariIni.jaga || hariIni.ekg || hariIni.cxr);
   const item = (done, href, ic, label, sub) => `<a class="harian-item ${done ? 'done' : ''}" href="${href}"><span class="hi-ic" aria-hidden="true">${icon(done ? 'check' : ic)}</span><span class="grow"><b>${label}</b><small>${done ? 'Selesai hari ini' : sub}</small></span>${icon('chevron')}</a>`;
   return `<section class="harian monitor ${selesai ? 'beres' : ''}" aria-label="Latihan harian">
     <div class="mon-screen">
@@ -62,6 +62,7 @@ function monitorHtml() {
     ${item(hariIni.kuis, '#/kuis/baru', 'quiz', 'Kuis 1 menit', kartu.length ? `${kartu.length} soal dari catatanmu` : 'Soal dari catatanmu')}
     ${item(hariIni.jaga, '#/jaga', 'siren', 'Jaga IGD', 'Satu pasien, kamu yang memutuskan, ±3 menit')}
     ${item(hariIni.ekg, '#/tebak-ekg', 'heartpulse', 'Tebak EKG', '5 EKG asli 12 sadapan, ±3 menit')}
+    ${item(hariIni.cxr, '#/tebak-cxr', 'lungs', 'Tebak CXR', '5 foto toraks, ±3 menit')}
   </section>`;
 }
 
@@ -79,7 +80,7 @@ function renderLatihan() {
     <header class="page-head"><h1>Latihan</h1><p>Lima menit sehari dari catatanmu sendiri.</p></header>
     ${notes.length ? monitorHtml() : `<div class="empty small"><p>Tulis atau muat beberapa catatan dulu. Kuis, Jaga IGD, dan Tutor dibuat dari catatanmu.</p><a class="btn" href="#/baru">Tulis catatan</a></div>
     <h2 class="glist-h">Tanpa catatan</h2>
-    <div class="glist">${row('#/tebak-ekg', 'heartpulse', 'ecg', 'Tebak EKG', '64 EKG asli 12 sadapan dari PTB-XL, 19 diagnosis')}</div>`}
+    <div class="glist">${row('#/tebak-ekg', 'heartpulse', 'ecg', 'Tebak EKG', '64 EKG asli 12 sadapan dari PTB-XL, 19 diagnosis')}${row('#/tebak-cxr', 'lungs', 'ecg', 'Tebak CXR', '23 foto toraks berlisensi bebas, 14 diagnosis')}</div>`}
     ${notes.length ? `<h2 class="glist-h">Belajar dengan dr. Tara</h2>
     <div class="glist">${notes.slice(0, 4).map((n) => row(`#/tutor/${n.id}`, 'tutor', 'train', esc(n.title || 'Tanpa judul'), 'Mode Tutor: slide, penjelasan, kuis per slide')).join('')}</div>` : ''}
     <h2 class="glist-h">Pengaturan</h2>

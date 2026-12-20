@@ -1,0 +1,370 @@
+{
+"v": 1,
+"src": "Wikimedia Commons; tiap gambar memakai lisensinya sendiri (lihat sumber per kasus). Diperkecil dan diubah ke skala abu-abu.",
+"cases": [
+{
+"id": 1,
+"img": "data/cxr/01.jpg",
+"cat": "normal",
+"alt": [],
+"ctx": "Laki-laki 30 tahun, sehat.",
+"find": "Trakea di tengah, kedua paru bersih sampai perifer, hilus normal, sudut kostofrenikus tajam, CTR < 0,5, kubah diafragma normal.",
+"src": {
+"title": "Chest X-ray 2346.jpg",
+"artist": "Doctoroftcm",
+"lic": "CC0",
+"licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+"page": "https://commons.wikimedia.org/wiki/File:Chest_X-ray_2346.jpg"
+}
+},
+{
+"id": 2,
+"img": "data/cxr/02.jpg",
+"cat": "normal",
+"alt": [],
+"ctx": "Perempuan 21 tahun.",
+"find": "PA tegak, inspirasi cukup, tidak berotasi. Paru bersih, sudut kostofrenikus tajam. Gelembung udara di bawah hemidiafragma kiri adalah lambung (normal), bukan udara bebas.",
+"src": {
+"title": "Normal posteroanterior (PA) chest radiograph (X-ray).jpg",
+"artist": "Mikael Häggström",
+"lic": "CC0",
+"licUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+"page": "https://commons.wikimedia.org/wiki/File:Normal_posteroanterior_(PA)_chest_radiograph_(X-ray).jpg"
+}
+},
+{
+"id": 3,
+"img": "data/cxr/03.jpg",
+"cat": "normal",
+"alt": [],
+"ctx": "",
+"find": "Proyeksi AP: bayangan jantung tampak lebih lebar karena efek pembesaran AP, jadi jangan langsung disebut kardiomegali. Paru bersih dan sudut kostofrenikus tajam.",
+"src": {
+"title": "Normal AP.JPG",
+"artist": "James Heilman, MD",
+"lic": "CC BY 3.0",
+"licUrl": "https://creativecommons.org/licenses/by/3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Normal_AP.JPG"
+}
+},
+{
+"id": 4,
+"img": "data/cxr/04.jpg",
+"cat": "ptx",
+"alt": [],
+"ctx": "Perempuan 30 tahun, setelah jatuh.",
+"find": "Pneumotoraks kanan kecil: cari garis pleura viseral tipis di apeks dan lateral kanan dengan daerah tanpa corakan paru di luarnya. Pneumotoraks kecil mudah terlewat; perbesar gambar dan bandingkan dengan sisi kiri.",
+"src": {
+"title": "Pneumothorax rechts nach Sturz 30W - CR pa - 001.jpg",
+"artist": "Hellerhoff",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Pneumothorax_rechts_nach_Sturz_30W_-_CR_pa_-_001.jpg"
+}
+},
+{
+"id": 5,
+"img": "data/cxr/05.jpg",
+"cat": "tension",
+"alt": [
+"ptx"
+],
+"ctx": "Perempuan 76 tahun.",
+"find": "Hemitoraks kiri hiperlusen tanpa corakan paru, paru kiri kolaps ke arah hilus, mediastinum terdorong ke kanan: tension pneumotoraks kiri. Tension adalah diagnosis klinis; dekompresi tidak menunggu foto.",
+"src": {
+"title": "Spannungspneumothorax links 76W - CR ap - 001.jpg",
+"artist": "Hellerhoff",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Spannungspneumothorax_links_76W_-_CR_ap_-_001.jpg"
+}
+},
+{
+"id": 6,
+"img": "data/cxr/06.jpg",
+"cat": "tension",
+"alt": [
+"ptx"
+],
+"ctx": "",
+"find": "Pneumotoraks kiri spontan dengan garis pleura viseral yang jelas dan pergeseran mediastinum ringan ke kanan, sesuai komponen tension. Perhatikan juga batas udara-cairan kecil di basal kiri.",
+"src": {
+"title": "Spontanpneumothorax links 2010.jpg",
+"artist": "Hellerhoff",
+"lic": "CC BY-SA 3.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Spontanpneumothorax_links_2010.jpg"
+}
+},
+{
+"id": 7,
+"img": "data/cxr/07.jpg",
+"cat": "efusi",
+"alt": [],
+"ctx": "",
+"find": "Opasitas homogen di kedua basal dengan batas atas melengkung (meniskus) dan sudut kostofrenikus hilang: efusi pleura bilateral. Foto ini memotret film, jadi kualitasnya terbatas.",
+"src": {
+"title": "Bilateral Pleural Effusion.jpg",
+"artist": "Sara Nabih",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Bilateral_Pleural_Effusion.jpg"
+}
+},
+{
+"id": 8,
+"img": "data/cxr/08.jpg",
+"cat": "efusi",
+"alt": [],
+"ctx": "",
+"find": "Opasitas homogen hampir seluruh hemitoraks kiri, trakea dan jantung terdorong ke kanan: efusi pleura masif kiri. Pendorongan menjauh membedakannya dari kolaps yang justru menarik mediastinum mendekat. Pada kasus ini penyebabnya adenokarsinoma paru dengan penyebaran pleura.",
+"src": {
+"title": "Pleural effusion - Left lung (7471755836).jpg",
+"artist": "Yale Rosen",
+"lic": "CC BY-SA 2.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+"page": "https://commons.wikimedia.org/wiki/File:Pleural_effusion_-_Left_lung_(7471755836).jpg"
+}
+},
+{
+"id": 9,
+"img": "data/cxr/09.jpg",
+"cat": "efusi",
+"alt": [],
+"ctx": "",
+"find": "Opasitas homogen luas di hemitoraks kanan dengan batas atas meniskus: efusi pleura kanan yang besar. Selalu nilai posisi trakea dan jantung untuk membedakan efusi (mendorong) dari kolaps (menarik).",
+"src": {
+"title": "Unilateral Pleural Effusion.jpg",
+"artist": "Sara Nabih",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Unilateral_Pleural_Effusion.jpg"
+}
+},
+{
+"id": 10,
+"img": "data/cxr/10.jpg",
+"cat": "hidropneumo",
+"alt": [
+"ptx",
+"efusi"
+],
+"ctx": "",
+"find": "Batas udara-cairan yang lurus horizontal di basal kanan, bukan meniskus melengkung seperti efusi biasa, dengan daerah lusen tanpa corakan di atasnya: hidropneumotoraks kanan. Tampak juga kawat sternotomi.",
+"src": {
+"title": "Hydropneumo.jpg",
+"artist": "James Heilman, MD",
+"lic": "CC BY-SA 3.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Hydropneumo.jpg"
+}
+},
+{
+"id": 11,
+"img": "data/cxr/11.jpg",
+"cat": "pneumonia",
+"alt": [],
+"ctx": "Anak.",
+"find": "Opasitas di zona tengah-bawah kanan yang mengaburkan batas jantung kanan (silhouette sign): pneumonia lobus tengah kanan. Batas jantung kanan dibentuk atrium kanan yang bersebelahan dengan lobus tengah.",
+"src": {
+"title": "RtPneuKid.png",
+"artist": "James Heilman, MD",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:RtPneuKid.png"
+}
+},
+{
+"id": 12,
+"img": "data/cxr/12.jpg",
+"cat": "pcp",
+"alt": [
+"pneumonia"
+],
+"ctx": "",
+"find": "Opasitas retikular dan ground-glass difus bilateral, dominan perihiler, tanpa efusi: pola khas pneumonia Pneumocystis pada imunokompromais (mis. HIV dengan CD4 < 200). Foto awal bisa tampak hampir normal.",
+"src": {
+"title": "PCP CAP CXR.jpg",
+"artist": "-- Samir धर्म 06:38, 14 January 2007 (UTC)",
+"lic": "CC BY-SA 3.0",
+"licUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+"page": "https://commons.wikimedia.org/wiki/File:PCP_CAP_CXR.jpg"
+}
+},
+{
+"id": 13,
+"img": "data/cxr/13.jpg",
+"cat": "tb",
+"alt": [],
+"ctx": "",
+"find": "Infiltrat retikulonodular bilateral yang lebih padat di zona atas dengan bercak fibrotik: TB paru aktif luas. Konfirmasi dengan TCM atau BTA sputum.",
+"src": {
+"title": "PulmonaryTBCXR.png",
+"artist": "James Heilman, MD",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:PulmonaryTBCXR.png"
+}
+},
+{
+"id": 14,
+"img": "data/cxr/14.jpg",
+"cat": "tb",
+"alt": [],
+"ctx": "Laki-laki 27 tahun.",
+"find": "Infiltrat dengan kavitas di zona atas kedua paru: TB paru aktif berkavitas. Sangat menular; isolasi dan periksa TCM.",
+"src": {
+"title": "Floride kavernisierende Tuberkulose 27M - CR pa - 001.jpg",
+"artist": "Hellerhoff",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Floride_kavernisierende_Tuberkulose_27M_-_CR_pa_-_001.jpg"
+}
+},
+{
+"id": 15,
+"img": "data/cxr/15.jpg",
+"cat": "milier",
+"alt": [
+"tb"
+],
+"ctx": "Perempuan 82 tahun, demam dan lemas 13 hari.",
+"find": "Infiltrat interstisial halus difus di kedua paru, berupa nodul kecil yang tersebar merata: TB milier (penyebaran hematogen). CT mempertegas nodul-nodul kecil. Cari juga keterlibatan meningen dan organ lain.",
+"src": {
+"title": "Chest radiograph of miliary tuberculosis 1.jpg",
+"artist": "Benjamín Herreros, Isabel Plaza, Rebeca García, Marta Chichón, Carmen Guerrero and Emilio Pintor",
+"lic": "CC BY 4.0",
+"licUrl": "https://creativecommons.org/licenses/by/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Chest_radiograph_of_miliary_tuberculosis_1.jpg"
+}
+},
+{
+"id": 16,
+"img": "data/cxr/16.jpg",
+"cat": "chf",
+"alt": [
+"kardiomegali"
+],
+"ctx": "",
+"find": "Jantung membesar, corakan vaskular ke atas (sefalisasi), opasitas perihiler, dan sudut kostofrenikus tumpul bilateral karena efusi kecil: gagal jantung kongestif.",
+"src": {
+"title": "CHF2016.png",
+"artist": "James Heilman, MD",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:CHF2016.png"
+}
+},
+{
+"id": 17,
+"img": "data/cxr/17.jpg",
+"cat": "chf",
+"alt": [
+"kardiomegali"
+],
+"ctx": "Perempuan 28 tahun dengan hipertensi kronik.",
+"find": "Proyeksi AP. Bayangan jantung besar dengan kongesti paru (corakan vaskular kabur, opasitas perihiler): gagal jantung kongestif akibat hipertensi kronik.",
+"src": {
+"title": "Congestive heart failure x-ray.png",
+"artist": "CDC/ Dr. Thomas Hooten",
+"lic": "Public domain",
+"licUrl": "",
+"page": "https://commons.wikimedia.org/wiki/File:Congestive_heart_failure_x-ray.png"
+}
+},
+{
+"id": 18,
+"img": "data/cxr/18.jpg",
+"cat": "kardiomegali",
+"alt": [
+"chf"
+],
+"ctx": "",
+"find": "Bayangan jantung sangat besar (CTR jauh di atas 0,5) dengan pacu jantung di kiri atas: kardiomegali. Pembesaran masif yang membulat memunculkan banding kardiomiopati dilatasi atau efusi perikard; ekokardiografi yang membedakan.",
+"src": {
+"title": "Cardiomegally.PNG",
+"artist": "James Heilman, MD",
+"lic": "CC BY-SA 3.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Cardiomegally.PNG"
+}
+},
+{
+"id": 19,
+"img": "data/cxr/19.jpg",
+"cat": "emfisema",
+"alt": [],
+"ctx": "",
+"find": "Paru hiperlusen dan memanjang, diafragma rendah dan datar, jantung sempit memanjang (tear-drop), corakan perifer berkurang: emfisema berat (PPOK).",
+"src": {
+"title": "Emphysema2008.jpg",
+"artist": "James Heilman, MD",
+"lic": "CC BY-SA 3.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Emphysema2008.jpg"
+}
+},
+{
+"id": 20,
+"img": "data/cxr/20.jpg",
+"cat": "emfisema",
+"alt": [],
+"ctx": "",
+"find": "Paru hiperlusen dengan area tanpa corakan (bula), diafragma rendah: emfisema bulosa. Bula besar bisa disangka pneumotoraks; dinding bula cekung ke arah dalam, sedangkan garis pneumotoraks sejajar dinding dada.",
+"src": {
+"title": "BullousEmphysema.png",
+"artist": "James Heilman, MD",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:BullousEmphysema.png"
+}
+},
+{
+"id": 21,
+"img": "data/cxr/21.jpg",
+"cat": "kolaps",
+"alt": [],
+"ctx": "",
+"find": "Opasitas samar seperti tirai di hemitoraks kiri dengan mediastinum tertarik ke kiri: kolaps (atelektasis) lobus atas kiri. Pada dewasa pikirkan tumor yang menyumbat bronkus.",
+"src": {
+"title": "Oberlappenatelektase links pa.jpg",
+"artist": "Hellerhoff",
+"lic": "CC BY-SA 3.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Oberlappenatelektase_links_pa.jpg"
+}
+},
+{
+"id": 22,
+"img": "data/cxr/22.jpg",
+"cat": "kolaps",
+"alt": [
+"efusi"
+],
+"ctx": "",
+"find": "Hemitoraks kanan opak total dengan trakea dan jantung tertarik ke kanan: atelektasis total paru kanan, mis. sumbatan bronkus utama. Bandingkan dengan efusi masif yang mendorong mediastinum menjauh.",
+"src": {
+"title": "Atelectasia.JPG",
+"artist": "Joseaperez",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Atelectasia.JPG"
+}
+},
+{
+"id": 23,
+"img": "data/cxr/23.jpg",
+"cat": "massa",
+"alt": [],
+"ctx": "",
+"find": "Massa bulat berbatas tegas di lapang atas-tengah kanan dekat hilus, lebih dari 3 cm: massa paru. Pada perokok usia lanjut curiga karsinoma bronkogenik; lanjutkan dengan CT toraks.",
+"src": {
+"title": "Masa Pulmonar.JPG",
+"artist": "Joseaperez",
+"lic": "CC BY-SA 4.0",
+"licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Masa_Pulmonar.JPG"
+}
+}
+]
+}

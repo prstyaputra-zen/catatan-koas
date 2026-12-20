@@ -10,9 +10,11 @@ import { normalize } from './search.js';
 const TOOL_GROUPS = [
   { title: 'Koas', items: [
     { href: '#/logbook', ic: 'listcheck', ch: 'notes', label: 'Logbook koas', sub: 'Kasus, tindakan, jaga, level SKDI, ekspor CSV' },
+    { href: '#/alat/soap', ic: 'filetext', ch: 'notes', label: 'SOAP & serah terima', sub: 'SOAP atau SBAR, NEWS2 otomatis, salin ke chat atau simpan' },
   ] },
   { title: 'Interpretasi', items: [
     { href: '#/alat/ekg', ic: 'heartpulse', ch: 'ecg', label: 'Pembaca EKG 12 sadapan', sub: 'Foto, luruskan, kaliper digital, baca sistematis, draf AI' },
+    { href: '#/alat/cxr', ic: 'lungs', ch: 'ecg', label: 'Pembaca foto toraks (CXR)', sub: 'RIPE + ABCDE, ukur CTR, red flag, draf AI' },
     { href: '#/alat/agd', ic: 'flask', label: 'Analisis gas darah', sub: 'Gangguan primer, kompensasi, anion gap, rasio delta, P/F' },
   ] },
   { title: 'Skor klinis', items: [
@@ -26,6 +28,7 @@ const TOOL_GROUPS = [
     { href: '#/alat/skor/centor', ic: 'thermometer', label: 'Centor (McIsaac)', sub: 'Faringitis streptokokus grup A' },
   ] },
   { title: 'Kalkulator IGD', items: [
+    { href: '#/alat/anak', ic: 'baby', label: 'Dosis anak & resusitasi', sub: 'Per kg: resusitasi, kejang, asma/croup, antibiotik, ETT' },
     { href: '#/alat/drip', ic: 'syringe', label: 'Dosis drip', sub: 'Vasopresor dan inotropik: mcg/kg/menit ⇄ mL/jam' },
     { href: '#/alat/elektrolit', ic: 'testtube', label: 'Elektrolit', sub: 'Koreksi natrium, defisit air, Na-glukosa, kalsium' },
     { href: '#/alat/ginjal', ic: 'filter', label: 'Fungsi ginjal', sub: 'eGFR CKD-EPI 2021, Cockcroft-Gault, Schwartz' },

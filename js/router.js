@@ -12,7 +12,11 @@ import { renderTutor } from './tutor.js';
 import { renderBmi, renderFluid, renderPuyer, renderTools } from './alat.js';
 import { renderEkg } from './ekg.js';
 import { renderTebakEkg } from './tebakekg.js';
+import { renderTebakCxr } from './tebakcxr.js';
+import { renderCxr } from './cxr.js';
 import { renderLogbook } from './logbook.js';
+import { renderSoap } from './soap.js';
+import { renderAnak } from './anak.js';
 import { renderAbg, renderDrip, renderElektrolit, renderGinjal, renderSkor } from './klinik.js';
 import { renderQuick, renderQuickInbox } from './quick.js';
 import { renderSettings } from './settings.js';
@@ -22,7 +26,7 @@ import { openTanya } from './tanyaui.js';
 // ---------- Router ----------
 
 // #/alat/<alat>/<sub>: sub dipakai skor (#/alat/skor/gcs) dan elektrolit (#/alat/elektrolit/hipo).
-const ALAT = { bmi: renderBmi, puyer: renderPuyer, cairan: renderFluid, ekg: renderEkg, agd: renderAbg, skor: renderSkor, elektrolit: renderElektrolit, ginjal: renderGinjal, drip: renderDrip };
+const ALAT = { bmi: renderBmi, puyer: renderPuyer, cairan: renderFluid, ekg: renderEkg, agd: renderAbg, skor: renderSkor, elektrolit: renderElektrolit, ginjal: renderGinjal, drip: renderDrip, soap: renderSoap, anak: renderAnak, cxr: renderCxr };
 
 async function route() {
   const inEditor = location.hash.startsWith('#/ubah') || location.hash.startsWith('#/baru/') || location.hash === '#/cepat/baru';
@@ -42,6 +46,7 @@ async function route() {
     case 'tempel': return renderPaste(arg);
     case 'alat': return (ALAT[arg] || renderTools)(sub);
     case 'tebak-ekg': return renderTebakEkg();
+    case 'tebak-cxr': return renderTebakCxr();
     case 'logbook': return renderLogbook(arg);
     case 'ubah': return renderEditor(arg);
     case 'pengaturan': return renderSettings();
