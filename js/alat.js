@@ -17,6 +17,14 @@ const TOOL_GROUPS = [
     { href: '#/alat/cxr', ic: 'lungs', ch: 'ecg', label: 'Pembaca foto toraks (CXR)', sub: 'RIPE + ABCDE, ukur CTR, red flag, draf AI' },
     { href: '#/alat/agd', ic: 'flask', label: 'Analisis gas darah', sub: 'Gangguan primer, kompensasi, anion gap, rasio delta, P/F' },
   ] },
+  { title: 'Algoritma IGD', items: [
+    { href: '#/alat/algoritma/sepsis', ic: 'siren', ch: 'alarm', label: 'Sepsis dan syok sepsis', sub: 'Antibiotik ≤1 jam, cairan 30 mL/kg, norepinefrin' },
+    { href: '#/alat/algoritma/anafilaksis', ic: 'syringe', ch: 'alarm', label: 'Anafilaksis', sub: 'Adrenalin IM, ulang tiap 5 menit, refrakter, observasi' },
+    { href: '#/alat/algoritma/kad', ic: 'droplet', ch: 'alarm', label: 'Ketoasidosis diabetik (KAD)', sub: 'Cairan, kalium dulu, insulin 0,1 U/kg/jam, HHS' },
+    { href: '#/alat/algoritma/asma', ic: 'wind', ch: 'alarm', label: 'Asma eksaserbasi akut', sub: 'Keparahan, SABA tiap 20 menit, MgSO₄, syarat pulang' },
+    { href: '#/alat/algoritma/stroke', ic: 'brain', ch: 'alarm', label: 'Stroke akut', sub: 'BE-FAST, waktu awitan, CT, trombolisis, trombektomi, ICH' },
+    { href: '#/alat/algoritma/hiperkalemia', ic: 'zap', ch: 'alarm', label: 'Hiperkalemia', sub: 'EKG, kalsium, insulin-glukosa, salbutamol, buang kalium' },
+  ] },
   { title: 'Skor klinis', items: [
     { href: '#/alat/skor/gcs', ic: 'brain', label: 'GCS', sub: 'Tingkat kesadaran: mata, verbal, motorik' },
     { href: '#/alat/skor/qsofa', ic: 'siren', label: 'qSOFA', sub: 'Risiko luaran buruk pada curiga infeksi' },
