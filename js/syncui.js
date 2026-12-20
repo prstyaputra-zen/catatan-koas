@@ -22,6 +22,7 @@ async function addTombstone(id) {
 
 async function reloadAll() {
   state.notes.clear();
+  state.logs.clear();
   state.mediaMeta.clear();
   state.index = new SearchIndex();
   await loadAll();

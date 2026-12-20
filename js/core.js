@@ -3,7 +3,7 @@ import { db } from './db.js';
 import { SearchIndex, normalize } from './search.js';
 import { migrateFeedTag } from './feed.js';
 
-const APP_VERSION = '0.32.0';
+const APP_VERSION = '0.33.0';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },
@@ -49,6 +49,7 @@ const visibleTypes = (current) => Object.entries(TYPES).filter(([k, t]) => !t.hi
 
 const state = {
   notes: new Map(),
+  logs: new Map(),        // entri logbook koas (rekaman kind:'log' di store notes; ikut sinkron & backup, bukan catatan)
   mediaMeta: new Map(), // id -> meta (tanpa blob)
   index: new SearchIndex(),
   query: '',
@@ -166,6 +167,7 @@ async function loadAll() {
   const [notes, media] = await Promise.all([db.allNotes(), db.allMediaMeta()]);
   media.forEach((m) => state.mediaMeta.set(m.id, m));
   notes.forEach((n) => {
+    if (n.kind === 'log') { state.logs.set(n.id, n); return; }
     n.mediaIds = media.filter((m) => m.noteId === n.id).sort((a, b) => a.created - b.created).map((m) => m.id);
     if (migrateFeedTag(n)) { const { mediaIds, ...stored } = n; db.saveNote(stored); }
     state.notes.set(n.id, n);

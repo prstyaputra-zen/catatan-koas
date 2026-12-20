@@ -10,6 +10,7 @@ import { syncTaxonomy, updateAiBadge } from './ai.js';
 import { tanyaBubble } from './tanyaui.js';
 import { runSync, updateSyncBadge } from './syncui.js';
 import { initShell } from './shell.js';
+import { initLock } from './kunci.js';
 import { route } from './router.js';
 
 document.addEventListener('keydown', (e) => {
@@ -88,6 +89,7 @@ function showUpdateBanner() {
 async function start() {
   initShell();
   trackKeyboard();
+  await initLock();
   let authResult = null;
   try {
     authResult = await sync.handleAuthRedirect();

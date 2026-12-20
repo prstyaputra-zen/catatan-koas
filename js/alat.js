@@ -7,6 +7,9 @@ import { $, esc, releaseUrls, state, toast, view } from './core.js';
 
 // Daftar alat dikelompokkan per kegunaan. Tambah alat baru cukup di sini dan di router.
 const TOOL_GROUPS = [
+  { title: 'Koas', items: [
+    { href: '#/logbook', ic: 'listcheck', ch: 'notes', label: 'Logbook koas', sub: 'Kasus, tindakan, jaga, level SKDI, ekspor CSV' },
+  ] },
   { title: 'Interpretasi', items: [
     { href: '#/alat/ekg', ic: 'heartpulse', ch: 'ecg', label: 'Pembaca EKG 12 sadapan', sub: 'Foto, luruskan, kaliper digital, baca sistematis, draf AI' },
     { href: '#/alat/agd', ic: 'flask', label: 'Analisis gas darah', sub: 'Gangguan primer, kompensasi, anion gap, rasio delta, P/F' },

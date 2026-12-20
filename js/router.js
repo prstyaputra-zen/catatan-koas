@@ -12,6 +12,7 @@ import { renderTutor } from './tutor.js';
 import { renderBmi, renderFluid, renderPuyer, renderTools } from './alat.js';
 import { renderEkg } from './ekg.js';
 import { renderTebakEkg } from './tebakekg.js';
+import { renderLogbook } from './logbook.js';
 import { renderAbg, renderDrip, renderElektrolit, renderGinjal, renderSkor } from './klinik.js';
 import { renderQuick, renderQuickInbox } from './quick.js';
 import { renderSettings } from './settings.js';
@@ -41,6 +42,7 @@ async function route() {
     case 'tempel': return renderPaste(arg);
     case 'alat': return (ALAT[arg] || renderTools)(sub);
     case 'tebak-ekg': return renderTebakEkg();
+    case 'logbook': return renderLogbook(arg);
     case 'ubah': return renderEditor(arg);
     case 'pengaturan': return renderSettings();
     case 'kuis': return renderKuis(arg === 'baru');

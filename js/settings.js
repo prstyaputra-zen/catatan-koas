@@ -7,6 +7,8 @@ import { renderResults } from './home.js';
 import { loadImage, resizeTo } from './editor.js';
 import { bindFeedSection } from './feed.js';
 import { bindSyncSection, scheduleSync, syncSectionHtml } from './syncui.js';
+import { checkPin, clearPin, pinInfo, setLockAfter, setPin } from './kunci.js';
+import { logbookCsv } from './logbook.js';
 
 // ---------- Pengaturan, backup, impor ----------
 
@@ -17,6 +19,7 @@ async function renderSettings() {
   const lastBackup = await db.getMeta('lastBackup');
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const syncHtml = await syncSectionHtml();
+  const pin = await pinInfo();
   const feedHtml = `<section><h4>✨ Auto Updates dan AI</h4><p>Pengaturan Auto updates, permintaan catatan baru ke AI, revisi yang menunggu, serta jenis dan stase kini ada di tab AI.</p><div class="row"><a class="btn ghost" href="#/ai">Buka tab AI</a></div></section>`;
   // Halaman ini dirender asinkron; jangan menimpa tampilan lain bila pengguna sudah pindah.
   if (location.hash !== '#/pengaturan') return;
@@ -40,6 +43,15 @@ async function renderSettings() {
         <p>Terakhir: <b>${lastBackup ? fmtDate(lastBackup) : 'belum pernah'}</b>. Simpan file backup ke laptop, iCloud Drive, atau hard disk. File berisi catatan (juga dalam format Markdown, bisa dibuka di Obsidian) dan semua media.</p>
         <div class="row"><button class="btn" id="export">⬇️ Buat backup</button><label class="btn ghost">⬆️ Pulihkan dari backup<input type="file" id="import" accept=".zip,application/zip" hidden></label></div>
       </section>
+      <section id="pin-sec">
+        <h4>Kunci aplikasi</h4>
+        <p>${pin ? `PIN aktif. Aplikasi terkunci saat dibuka dan setelah di latar belakang ${pin.after ? `${pin.after} menit` : 'sebentar saja'}.` : 'Kunci dengan PIN agar catatan dan logbook tidak terbuka saat HP dipinjam orang. PIN hanya berlaku di perangkat ini.'}</p>
+        ${pin ? `<div class="row">
+          <label class="field-inline">Kunci setelah <select id="pin-after">${[[0, 'langsung'], [1, '1 menit'], [5, '5 menit'], [15, '15 menit']].map(([v, t]) => `<option value="${v}" ${v === (pin.after ?? 5) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+          <button class="btn ghost" id="pin-off">Matikan PIN</button>
+        </div>` : `<div class="row"><input class="field" id="pin-a" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="PIN baru (4–8 angka)" autocomplete="new-password" aria-label="PIN baru"><input class="field" id="pin-b" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Ulangi PIN" autocomplete="new-password" aria-label="Ulangi PIN"><button class="btn" id="pin-on">Aktifkan</button></div>`}
+        <p class="hint">PIN menghalangi orang membuka aplikasi, tetapi bukan enkripsi data di perangkat. Lupa PIN berarti data perangkat harus dihapus lalu dipulihkan dari backup atau sinkron.</p>
+      </section>
       <section>
         <h4>Privasi pasien</h4>
         <p>Data tersimpan di perangkat ini. Jika sinkron aktif, salinannya dienkripsi dengan kata sandi sinkronmu sebelum disimpan di Google Drive, sehingga Google tidak bisa membaca isinya. Tetap hindari menyimpan nama, No. RM, NIK, alamat, atau wajah pasien. Minta izin sebelum memotret atau merekam, dan ikuti aturan rumah sakit.</p>
@@ -51,6 +63,23 @@ async function renderSettings() {
     </div>`;
   bindSyncSection();
   bindFeedSection();
+  $('#pin-on')?.addEventListener('click', async () => {
+    const a = $('#pin-a').value, b = $('#pin-b').value;
+    if (!/^\d{4,8}$/.test(a)) { toast('PIN harus 4–8 angka'); return; }
+    if (a !== b) { toast('PIN tidak sama'); return; }
+    await setPin(a, 5);
+    toast('PIN aktif');
+    renderSettings();
+  });
+  $('#pin-after')?.addEventListener('change', async (e) => { await setLockAfter(+e.target.value); toast('Tersimpan'); });
+  $('#pin-off')?.addEventListener('click', async () => {
+    const cur = prompt('Masukkan PIN saat ini untuk mematikan kunci');
+    if (cur == null) return;
+    if (!(await checkPin(cur))) { toast('PIN salah'); return; }
+    await clearPin();
+    toast('PIN dimatikan');
+    renderSettings();
+  });
   $('#export').onclick = exportBackup;
   $('#import').onchange = (e) => e.target.files[0] && importBackup(e.target.files[0]);
 }
@@ -70,7 +99,7 @@ async function exportBackup() {
   btn.disabled = true;
   btn.textContent = 'Menyiapkan…';
   try {
-    const notes = [...state.notes.values()].map(({ mediaIds, ...n }) => n);
+    const notes = [...state.notes.values()].map(({ mediaIds, ...n }) => n).concat([...state.logs.values()]);
     const entries = [];
     const mediaList = [];
     const usedNames = new Set();
@@ -97,6 +126,7 @@ async function exportBackup() {
       usedNames.add(name.toLowerCase());
       entries.push({ name: `catatan/${name}.md`, data: lines.join('\n') });
     }
+    if (state.logs.size) entries.push({ name: 'logbook.csv', data: '\uFEFF' + logbookCsv() });
     entries.unshift({ name: 'catatan-koas.json', data: JSON.stringify({ app: 'catatan-koas', version: 1, exported: Date.now(), notes, media: mediaList }, null, 1) });
     const zip = await createZip(entries);
     const fname = `backup-catatan-koas-${new Date().toISOString().slice(0, 10)}.zip`;
@@ -132,7 +162,7 @@ async function importBackup(file) {
     const notesToPut = [];
     const keep = new Set();
     for (const n of data.notes) {
-      const cur = state.notes.get(n.id);
+      const cur = n.kind === 'log' ? state.logs.get(n.id) : state.notes.get(n.id);
       if (!cur) added++;
       else if (n.updated > cur.updated) updated++;
       else { skipped++; continue; }
@@ -152,6 +182,7 @@ async function importBackup(file) {
     await db.putRaw(notesToPut, mediaToPut);
     mediaToPut.forEach(({ blob, thumb, ...meta }) => state.mediaMeta.set(meta.id, meta));
     for (const n of notesToPut) {
+      if (n.kind === 'log') { state.logs.set(n.id, n); continue; }
       n.mediaIds = [...state.mediaMeta.values()].filter((m) => m.noteId === n.id).sort((a, b) => a.created - b.created).map((m) => m.id);
       state.notes.set(n.id, n);
       indexNote(n);
