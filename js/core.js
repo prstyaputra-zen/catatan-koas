@@ -4,7 +4,7 @@ import { SearchIndex, normalize } from './search.js';
 import { migrateFeedTag } from './feed.js';
 import { icon } from './icons.js';
 
-const APP_VERSION = '0.34.0';
+const APP_VERSION = '0.35.0';
 
 const TYPES = {
   kasus: { label: 'Kasus', icon: '🩺', template: 'Identitas (inisial/usia/JK, tanpa nama & No. RM):\nKeluhan utama:\nRPS:\nRPD / RPK / sosial:\nPemeriksaan fisik:\nPemeriksaan penunjang:\nDiagnosis:\nTatalaksana:\nPembelajaran:\n' },

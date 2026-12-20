@@ -10,6 +10,7 @@ import { normalize } from './search.js';
 const TOOL_GROUPS = [
   { title: 'Koas', items: [
     { href: '#/logbook', ic: 'listcheck', ch: 'notes', label: 'Logbook koas', sub: 'Kasus, tindakan, jaga, level SKDI, ekspor CSV' },
+    { href: '#/alat/soap', ic: 'filetext', ch: 'notes', label: 'SOAP & serah terima', sub: 'SOAP atau SBAR, NEWS2 otomatis, salin ke chat atau simpan' },
   ] },
   { title: 'Interpretasi', items: [
     { href: '#/alat/ekg', ic: 'heartpulse', ch: 'ecg', label: 'Pembaca EKG 12 sadapan', sub: 'Foto, luruskan, kaliper digital, baca sistematis, draf AI' },

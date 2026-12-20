@@ -889,3 +889,21 @@ body.tutup .note .body li:has(> ul) { color: transparent; }
 .pick .big .ic { width: 28px; height: 28px; color: var(--ch-notes); }
 .tbl-x .ic { width: 14px; height: 14px; }
 .img-ph .ic { width: 28px; height: 28px; color: var(--muted); }
+
+/* SOAP & serah terima (0.35) */
+.soap-set { border: 0; margin: 0 0 6px; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.soap-set legend { padding: 0; margin: 10px 2px 4px; font-size: 15px; font-weight: 700; color: var(--muted); }
+.soap .row { display: flex; gap: 10px; flex-wrap: wrap; }
+.soap .row > .field { flex: 1 1 120px; min-width: 0; }
+.soap .row > .soap-jk { flex: 0 1 76px; min-width: 64px; }
+.soap { padding-bottom: 0; }
+.editor.soap textarea { min-height: 84px; padding-left: 12px; font-size: 16px; line-height: 1.5; border-color: var(--line); background: var(--surface); }
+.editor.soap textarea:focus { border-color: var(--accent); background: var(--surface); }
+.hint-ic { display: flex; gap: 8px; align-items: flex-start; }
+.hint-ic .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.soap-chk span { font-size: 14px; line-height: 1.4; }
+#soap-ews { margin: 8px 0 4px; }
+.soap-pts { margin: 6px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#soap-warn { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+#soap-warn:empty { display: none; }
+.soap-preview pre { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
