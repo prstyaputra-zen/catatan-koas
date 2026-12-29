@@ -6,8 +6,9 @@ import { DOC_ACCEPT, DOC_LABEL, docTypeOf, extractDocument } from './docs.js';
 import { $, KIND_ICON, TYPES, esc, fmtDate, fmtSize, indexNote, inlineImageIds, objUrl, releaseUrls, state, toast, touch, typeIcon, uid, view, visibleTypes } from './core.js';
 import { pageUnit } from './render.js';
 import { allStase } from './home.js';
-import { bindModeBar, modeBarHtml, restoreEditAnchor } from './note.js';
+import { bindModeBar, cropImage, modeBarHtml, restoreEditAnchor } from './note.js';
 import { appendPasteBody } from './tempel.js';
+import { slideText } from './paste.js';
 import { bindQuickAutosave, quickTitle } from './quick.js';
 import { requestPersistence } from './settings.js';
 import { scheduleSync } from './syncui.js';
@@ -259,12 +260,15 @@ async function renderEditor(id, type, quickNew = false) {
     // Penanda "![..](svg:N)" dari hasil tempel diganti gambar sungguhan; yang gagal dibuat menjadi teks keterangan.
     note.body = note.body.replace(/^!\[([^\]]*)\]\(svg:(\d+)\)$/gm, (m, cap, n) => {
       const im = (paste.inlineMedia || [])[+n];
+      const slide = paste.images[+n]?.slide;
+      if (!im && slide !== undefined) return slideText(slide, cap);
       if (!im) return cap ? `[Gambar tidak terbaca: ${cap}]` : '[Gambar tidak terbaca]';
       const mid = uid();
       media.push({ id: mid, noteId: note.id, kind: 'image', name: im.name, mime: im.blob.type || 'image/png', size: im.blob.size, caption: '', blob: im.blob, thumb: im.thumb, created: Date.now(), isNew: true });
       return `![${cap}](img:${mid})`;
     });
   }
+  if (paste?.attachments) media.push(...paste.attachments.map((m) => ({ ...m, noteId: note.id })));
 
   view().innerHTML = `
     <div class="topbar">
@@ -402,7 +406,8 @@ async function renderEditor(id, type, quickNew = false) {
   // Posisi kursor terakhir diingat, karena membuka pemilih file atau editor tabel membuat kotak teks kehilangan fokus.
   const remember = () => { if (state.editor) state.editor.caret = [body.selectionStart, body.selectionEnd]; };
   ['input', 'select', 'click', 'keyup', 'blur'].forEach((ev) => body.addEventListener(ev, remember));
-  if (draft) toast('Periksa dan rapikan dulu, lalu ketuk Simpan', 3500);
+  if (paste?.notice) toast(paste.notice, 9000);
+  else if (paste) toast('Periksa dan rapikan dulu, lalu ketuk Simpan', 3500);
   else if (quick) body.focus();
   else if (state.editor.isNew) $('#e-title').focus();
   renderEditorMedia();
@@ -574,11 +579,14 @@ function renderEditorMedia() {
         <input placeholder="Keterangan (ikut dicari), mis. EKG ST elevasi V1-V4" value="${esc(m.caption || '')}">
         <small>${m.kind === 'doc' ? `${esc(m.name)} · ${m.pageCount ? m.pageCount + ' ' + pageUnit(m) + ' · ' : ''}` : m.kind === 'image' ? 'Foto · ' : m.kind === 'video' ? 'Video · ' : 'Audio · '}${fmtSize(m.size)}${m.kind === 'doc' && m.docType !== 'other' && !(m.docPages || []).join('').trim() ? ' · isi tidak terbaca' : ''}${m.kind === 'image' && inTextIds.has(m.id) ? ' · di dalam teks' : ''}</small>
         ${m.kind === 'image' && !inTextIds.has(m.id) ? '<button type="button" class="linkbtn e-inline">↩︎ Sisipkan ke teks</button>' : ''}
+        ${m.kind === 'image' ? '<button type="button" class="linkbtn e-crop">Potong gambar</button>' : ''}
       </div>
       <button type="button" class="iconbtn e-del" aria-label="Hapus lampiran">${icon('trash')}</button>`;
     row.querySelector('input').oninput = (e) => { m.caption = e.target.value; m.dirty = true; state.editor.dirty = true; };
     const ins = row.querySelector('.e-inline');
     if (ins) ins.onclick = () => { insertIntoBody(`![${(m.caption || '').replace(/[\[\]]/g, '')}](img:${m.id})`); renderEditorMedia(); };
+    const crop = row.querySelector('.e-crop');
+    if (crop) crop.onclick = () => cropEditorImage(m.id);
     row.querySelector('.e-del').onclick = () => {
       const bodyEl = $('#e-body');
       if (bodyEl && inTextIds.has(m.id)) {
@@ -602,6 +610,33 @@ function renderEditorMedia() {
     else if (m.kind === 'video') el.outerHTML = `<video src="${objUrl(m.blob)}" muted playsinline preload="metadata"></video>`;
     else el.outerHTML = `<audio src="${objUrl(m.blob)}" controls preload="metadata"></audio>`;
   });
+}
+
+// Potongan disimpan sebagai lampiran baru menggantikan yang lama (sinkron tidak mengunggah ulang isi lampiran ber-id sama).
+async function cropEditorImage(id) {
+  const ed = state.editor;
+  const old = ed.media.find((m) => m.id === id);
+  const src = old.blob || (await db.getMedia(id))?.blob;
+  if (!src) { toast('Gambar belum tersedia di perangkat ini'); return; }
+  if (old.annot && !confirm('Coretan di gambar ini akan hilang setelah dipotong. Lanjutkan?')) return;
+  const next = await croppedMedia(old, src);
+  const i = ed.media.findIndex((m) => m.id === id);
+  if (!next || state.editor !== ed || i < 0) return;
+  if (!ed.media[i].isNew) ed.removed.push(id);
+  ed.media[i] = { ...next, caption: ed.media[i].caption, isNew: true };
+  ed.dirty = true;
+  const body = $('#e-body');
+  body.value = body.value.replaceAll(`(img:${id})`, `(img:${next.id})`);
+  body.dispatchEvent(new Event('input', { bubbles: true }));
+  renderEditorMedia();
+}
+
+// Lampiran gambar baru berisi bagian yang dipilih dari src, atau null bila batal.
+async function croppedMedia(old, src) {
+  const cut = await cropImage(src, 'Potong gambar');
+  if (!cut) return null;
+  const { blob, thumb } = await processImage(cut);
+  return { id: uid(), noteId: old.noteId, kind: 'image', name: old.name, mime: blob.type || 'image/jpeg', size: blob.size, caption: old.caption || '', blob, thumb, created: Date.now() };
 }
 
 function currentAndArchived(note) {
@@ -779,6 +814,7 @@ async function saveEditor(navigate = true, stay = false) {
 }
 export {
   buildDocMedia,
+  croppedMedia,
   loadImage,
   olderVersions,
   processImage,

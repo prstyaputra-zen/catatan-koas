@@ -40,9 +40,16 @@ const TYPE_WORDS = {
 
 const META = /^\s*(?:\*\*)?(judul|title|jenis|tipe|type|stase|tag|tags|kata kunci)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*(?:\*\*)?\s*$/i;
 
+// Gambar dari slide presentasi: "![keterangan](slide:11)", nomor = halaman PDF mulai dari 1.
+// Di baris tersendiri (boleh menjorok, berpoin, atau diapit `...`) dipasang sebagai gambar; di tengah kalimat atau tabel menjadi teks.
+const SLIDE_LINE = /^[ \t]*(?:>[ \t]*)?(?:[-*+•][ \t]+)?[`*_]*!\[(.*)\]\([ \t]*slide[ \t]*:[ \t]*([^)\n]*?)[ \t]*\)[`*_]*[ \t]*$/gim;
+const SLIDE_INLINE = /!\[((?:(?!!\[).)*?)\]\(\s*slide\s*:\s*([^)]*?)\s*\)/gi;
+export const slideText = (slide, caption) => `Lihat slide ${slide}${caption ? `: ${caption}` : ''}`;
+
 function cleanInline(s) {
   return s
     .replace(/`([^`]+)`/g, '$1')
+    .replace(SLIDE_INLINE, (_, cap, no) => slideText(no, cap.trim()))
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')                          // gambar
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => (t.trim() === u ? u : `${t.trim()} (${u})`))
     .replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*(?!\*)/g, '$1$2')         // *miring*
@@ -54,6 +61,37 @@ function cleanInline(s) {
 // Gambar yang dikirim Claude sebagai kode SVG ikut tersalin bersama teks; aplikasi mengubahnya jadi gambar.
 const CAPTION = /^\s*[*_]{0,2}\s*(?:gambar|figure|fig\.?)\s*\d+[a-z]?\s*(?:\*\*)?\s*[:.–—-]/i;
 const SVG_MARK = /^\s*@@SVG(\d+)@@\s*$/;
+
+// Melepas pembungkus ```markdown ... ``` di sekeliling jawaban. Tanpa ini pagar pembukanya berpasangan dengan pagar
+// penutup blok SVG di dalamnya, sehingga teks di antaranya ikut dianggap kode SVG dan hilang.
+function unwrapMarkdown(text) {
+  const lines = text.split('\n');
+  const fence = (l) => l.match(/^[ \t]*(`{3,})[ \t]*([\w+-]*)[ \t]*$/);
+  const isWrap = (f) => !!f && /^(markdown|md)$/i.test(f[2]);
+  let last = lines.length - 1;
+  while (last > 0 && !lines[last].trim()) last--;
+  for (let i = 0; i < lines.length; i++) {
+    const open = fence(lines[i]);
+    if (!isWrap(open)) continue;
+    let end = -1;
+    let inner = false;
+    for (let j = i + 1; j < lines.length && end < 0; j++) {
+      const f = fence(lines[j]);
+      if (!f || f[1].length < open[1].length) continue;
+      if (f[2]) inner = true;
+      else if (inner) inner = false;
+      else end = j;
+    }
+    // Blok kode tanpa bahasa di dalam pembungkus tampak seperti penutup; bila seluruh jawaban dibungkus, penutupnya baris terakhir.
+    const tail = fence(lines[last]);
+    if (end !== last && last > i && tail && !tail[2] && !lines.slice(0, i).some((l) => l.trim())
+      && !lines.slice(i + 1).some((l) => isWrap(fence(l)))) end = last;
+    if (end >= 0) lines[end] = '';
+    lines[i] = '';
+    if (end > i) i = end;
+  }
+  return lines.join('\n');
+}
 
 // Membuang bagian SVG yang bisa menjalankan kode atau memuat sumber luar; gambar tetap utuh.
 export function sanitizeSvg(svg) {
@@ -102,7 +140,8 @@ function guessType(headings, text) {
 }
 
 // Mengembalikan { title, type, stase, tags, body, sources, images }.
-// Setiap gambar SVG ditandai di body sebagai baris "![keterangan](svg:N)" (N = indeks di images).
+// images berisi { svg, caption } atau { slide, caption }; keduanya ditandai di body sebagai baris "![keterangan](svg:N)"
+// (N = indeks di images).
 export function parseClaude(raw, { knownStase = [] } = {}) {
   const images = [];
   const takeSvg = (code) => {
@@ -112,12 +151,19 @@ export function parseClaude(raw, { knownStase = [] } = {}) {
     return `\n@@SVG${images.length - 1}@@\n`;
   };
   let pre = String(raw || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+  pre = unwrapMarkdown(pre);
   // Blok kode berisi SVG (```svg, ```xml, ```html, atau tanpa bahasa) dan SVG polos di luar blok kode.
   pre = pre.replace(/^[ \t]*```[\w+-]*[ \t]*\n([\s\S]*?)\n[ \t]*```[ \t]*$/gm, (m, code) => {
     if (!/<svg[\s>]/i.test(code)) return m;
     return (/<\/svg\s*>/i.test(code) && takeSvg(code)) || '\n[Gambar tidak lengkap: kode SVG terpotong, minta Claude mengirim ulang gambar ini]\n';
   });
   pre = pre.replace(/<svg[\s>][\s\S]*?<\/svg\s*>/gi, (m) => takeSvg(m));
+  pre = pre.replace(SLIDE_LINE, (m, cap, slide) => {
+    if (/!\[/.test(cap)) return m;                                   // beberapa penanda sebaris: jadi teks lewat cleanInline
+    const no = slide.replace(/\s+["'].*$/, '');                         // ![..](slide:11 "judul")
+    images.push({ slide: /^\d+$/.test(no) ? String(+no) : no, caption: cleanCaption(cap) });
+    return `@@SVG${images.length - 1}@@`;
+  });
   // Tabel yang disalin dengan memblok teks (bukan tombol Salin) datang sebagai teks bertab: ubah jadi tabel Markdown.
   const text = convertTabRuns(pre).text.trim();
   const meta = {};
@@ -135,13 +181,13 @@ export function parseClaude(raw, { knownStase = [] } = {}) {
 
   for (let line of text.split('\n')) {
     if (/^\s*```/.test(line)) { inCode = !inCode; continue; }
-    if (inCode) { out.push(line); continue; }
     const sm = line.match(SVG_MARK);
+    if (inCode && !sm) { out.push(line); continue; }
     if (sm) {
       const n = +sm[1];
       // Keterangan "Gambar 1: ..." tepat di atas gambar dipindah menjadi keterangan gambar.
       const li = lastFilled();
-      if (li >= 0 && li >= out.length - 2 && CAPTION.test(out[li])) {
+      if (!images[n].caption && li >= 0 && li >= out.length - 2 && CAPTION.test(out[li])) {
         images[n].caption = cleanCaption(out[li]);
         out.splice(li);
       }
@@ -230,7 +276,7 @@ export function parseClaude(raw, { knownStase = [] } = {}) {
   }
 
   for (const [n, im] of images.entries()) {
-    if (im.caption) continue;
+    if (im.caption || !im.svg) continue;
     im.caption = svgTitle(im.svg);
     const i = out.lastIndexOf(`![](svg:${n})`);
     if (i >= 0 && im.caption) out[i] = svgLine(n);
@@ -243,7 +289,7 @@ export function parseClaude(raw, { knownStase = [] } = {}) {
 
   let title = meta.judul || h1;
   if (!title) {
-    const first = out.find((l) => l.trim() && !/:$/.test(l.trim()));
+    const first = out.find((l) => l.trim() && !/:$/.test(l.trim()) && !/^!\[.*\]\(svg:\d+\)$/.test(l));
     title = first ? first.replace(/^-\s*/, '').replace(/\*\*/g, '').slice(0, 80).trim() : '';
   }
   title = title.replace(/^rangkuman\s*:\s*/i, '');

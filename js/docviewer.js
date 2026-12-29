@@ -5,7 +5,7 @@ import { normalize, tokenize } from './search.js';
 import { DOC_ACCEPT, DOC_LABEL, closePdf, docTypeOf, extractDocImages, extractDocument, openPdf, pageMatchRects, renderPdfPageToBlob } from './docs.js';
 import { esc, fmtDate, fmtSize, indexNote, objUrl, pagesWithTerms, state, toast, touch, uid } from './core.js';
 import { docTextHtml, highlight, pageUnit } from './render.js';
-import { cropImage, pickImages, renderNote, saveImagesToNote } from './note.js';
+import { cropImage, cropNoteImage, pickImages, renderNote, saveImagesToNote } from './note.js';
 import { annotSvg, editAnnotation, fitImage } from './annot.js';
 import { buildDocMedia, olderVersions } from './editor.js';
 import { scheduleSync } from './syncui.js';
@@ -418,11 +418,12 @@ function openLightbox(url, caption, note = null, mid = null) {
   lb.className = 'lightbox';
   const annot = mid ? state.mediaMeta.get(mid)?.annot : null;
   lb.innerHTML = `<span class="annot-wrap"><img src="${url}" alt="">${annotSvg(annot)}</span>${caption ? `<p>${esc(caption)}</p>` : ''}
-    ${mid ? `<button type="button" class="btn small" data-act="annot">${icon('edit')} Coret & catatan</button>` : ''}<button class="iconbtn" aria-label="Tutup">${icon('x')}</button>`;
+    ${mid ? `<button type="button" class="btn small" data-act="annot">${icon('edit')} Coret & catatan</button>${note ? '<button type="button" class="btn small" data-act="crop">Potong gambar</button>' : ''}` : ''}<button class="iconbtn" aria-label="Tutup">${icon('x')}</button>`;
   fitImage(lb.querySelector('img'), '80vh');
   lb.onclick = async (e) => {
     lb.remove();
     if (e.target.closest('[data-act="annot"]')) await editAnnotation(note, mid);
+    if (e.target.closest('[data-act="crop"]')) await cropNoteImage(note, mid);
   };
   document.body.appendChild(lb);
 }

@@ -160,8 +160,14 @@ export async function renderPdfPageToBlob(pdf, pageNo, width, quality = 0.75) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: ctx, canvas, viewport }).promise;
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  try {
+    await page.render({ canvasContext: ctx, canvas, viewport }).promise;
+    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  } finally {
+    // iPhone membatasi total memori kanvas; lepaskan segera agar merender banyak halaman tidak macet.
+    canvas.width = canvas.height = 0;
+    page.cleanup();
+  }
 }
 
 const IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
