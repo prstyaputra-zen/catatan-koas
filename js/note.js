@@ -5,7 +5,7 @@ import { $, TYPES, currentMedia, esc, fmtDate, indexNote, inlineImageIds, objUrl
 import { decoratePaham, headingKey, headingOf, highlight, intiHtml, judulEYD, loadFolds, renderBody, saveFolds } from './render.js';
 import { docFigure, termsForQuery } from './docviewer.js';
 import { annotatedImage } from './annot.js';
-import { processImage, saveEditor } from './editor.js';
+import { processImage, saveEditor, croppedMedia } from './editor.js';
 import { bindRevisionBanner, revisionBannerHtml, showRevisionPreview } from './feed.js';
 import { addTombstone, scheduleSync } from './syncui.js';
 
@@ -565,6 +565,36 @@ async function saveImagesToNote(note, items) {
   toast(add.length > 1 ? `${add.length} gambar disimpan ke catatan` : 'Gambar disimpan ke catatan');
 }
 
+// Memotong gambar yang sudah tersimpan di catatan; hasilnya menggantikan gambar lama di tempat yang sama.
+async function cropNoteImage(note, mid) {
+  const old = await db.getMedia(mid);
+  if (!old?.blob) { toast('Gambar belum tersedia di perangkat ini'); return; }
+  const next = await croppedMedia(old, old.blob);
+  if (!next || !confirm(`Ganti gambar ini dengan hasil potongan? Gambar utuhnya${old.annot ? ' dan coretannya' : ''} dihapus.`)) return;
+  const { mediaIds, ...stored } = note;
+  stored.body = note.body.replaceAll(`(img:${mid})`, `(img:${next.id})`);
+  touch(stored);
+  try {
+    await db.saveNote(stored, [next], [], [mid]);
+  } catch (e) {
+    toast('Gagal menyimpan potongan: ' + (e?.name === 'QuotaExceededError' ? 'memori penuh' : e?.message || e), 6000);
+    return;
+  }
+  const { blob, thumb, ...meta } = next;
+  state.mediaMeta.delete(mid);
+  state.mediaMeta.set(next.id, meta);
+  Object.assign(note, stored, { mediaIds: mediaIds.map((id) => (id === mid ? next.id : id)) });
+  state.notes.set(note.id, note);
+  indexNote(note);
+  scheduleSync();
+  if (location.hash.startsWith('#/catatan/' + note.id)) {
+    const y = window.scrollY;
+    await renderNote(note.id);
+    window.scrollTo(0, y);
+  }
+  toast('Potongan disimpan');
+}
+
 // Memotong gambar: seret untuk memilih bagian. Mengembalikan Blob JPEG atau null bila batal.
 function cropImage(blob, title = 'Pilih bagian gambar') {
   return new Promise((resolve) => {
@@ -575,7 +605,7 @@ function cropImage(blob, title = 'Pilih bagian gambar') {
       <div class="topbar"><button class="iconbtn" data-act="cancel" aria-label="Batal">${icon('x')}</button><span class="grow title">${esc(title)}</span><button class="btn small" data-act="ok">Simpan</button></div>
       <p class="hint">Seret di gambar untuk memilih bagian yang ingin disimpan.</p>
       <div class="crop-stage"><img src="${url}" alt="" draggable="false"><div class="crop-box"></div></div>
-      <div class="row"><button type="button" class="btn small ghost" data-act="all">Seluruh halaman</button></div>`;
+      <div class="row"><button type="button" class="btn small ghost" data-act="all">Seluruh gambar</button></div>`;
     document.body.appendChild(ov);
     const img = ov.querySelector('img');
     const box = ov.querySelector('.crop-box');
@@ -668,6 +698,7 @@ export {
   bindModeBar,
   closeSheet,
   cropImage,
+  cropNoteImage,
   hydrateInlineImages,
   jumpToSection,
   modeBarHtml,
